@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
 import { useTaskMutations, useFollowUpMutations } from "@/hooks/useData";
-import { fmtDateTime, isOverdue } from "@/lib/format";
+import { fmtDateTime, fmtDate, isOverdue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Task, FollowUp } from "@/types";
 import { toast } from "sonner";
@@ -63,7 +63,7 @@ export function LeadFollowUpsPanel({ followUps }: { followUps: FollowUp[] }) {
               </button>
               <div>
                 <p className={cn("text-sm font-medium", isOverdue(f.scheduledAt) && f.status !== "COMPLETED" && "text-destructive")}>
-                  {fmtDateTime(f.scheduledAt)}
+                  {fmtDate(f.scheduledAt)}
                 </p>
                 {f.notes && <p className="text-xs text-muted-foreground">{f.notes}</p>}
               </div>

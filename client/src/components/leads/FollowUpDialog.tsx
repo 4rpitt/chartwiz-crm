@@ -17,9 +17,10 @@ export function FollowUpDialog({ open, onOpenChange, leadId }: { open: boolean; 
   const [notes, setNotes] = useState("");
 
   const submit = async () => {
-    if (!scheduledAt) return toast.error("Pick a date & time");
+    if (!scheduledAt) return toast.error("Pick a date");
     try {
-      await create.mutateAsync({ leadId, scheduledAt: new Date(scheduledAt).toISOString(), priority: priority as never, notes });
+      // Store at local midday so the follow-up always lands on the chosen day.
+      await create.mutateAsync({ leadId, scheduledAt: new Date(`${scheduledAt}T12:00:00`).toISOString(), priority: priority as never, notes });
       toast.success("Follow-up scheduled");
       onOpenChange(false);
       setScheduledAt("");
@@ -37,8 +38,8 @@ export function FollowUpDialog({ open, onOpenChange, leadId }: { open: boolean; 
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Date & Time</Label>
-            <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
+            <Label>Date</Label>
+            <Input type="date" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>Priority</Label>

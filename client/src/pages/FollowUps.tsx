@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
 import { ContactButtons } from "@/components/leads/ContactButtons";
 import { useFollowUps, useFollowUpMutations } from "@/hooks/useData";
-import { fmtDateTime, isOverdue } from "@/lib/format";
+import { fmtDate, isOverdue } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export default function FollowUps() {
@@ -47,7 +47,7 @@ export default function FollowUps() {
                 <div className="min-w-0">
                   {f.lead ? <Link to={`/leads/${f.leadId}`} className="font-medium hover:text-primary">{f.lead.studentName}</Link> : <span className="font-medium">Lead</span>}
                   <p className={cn("text-xs", isOverdue(f.scheduledAt) && f.status !== "COMPLETED" ? "text-destructive" : "text-muted-foreground")}>
-                    {fmtDateTime(f.scheduledAt)} {f.notes ? `• ${f.notes}` : ""}
+                    {fmtDate(f.scheduledAt)} {f.notes ? `• ${f.notes}` : ""}
                   </p>
                 </div>
               </div>
