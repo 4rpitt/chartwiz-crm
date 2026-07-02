@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { Download, Wallet, IndianRupee, Clock, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -17,7 +18,8 @@ import { downloadFile } from "@/lib/api";
 import { currency, compactCurrency, fmtDate, fmtDateTime } from "@/lib/format";
 
 export default function Payments() {
-  const [filter, setFilter] = useState("");
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState(params.get("filter") === "pending" ? "pending" : "");
   const [page, setPage] = useState(1);
   const { data, isLoading } = usePayments({ filter, page, pageSize: 25 });
   const { data: k } = useDashboard();

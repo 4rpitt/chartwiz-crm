@@ -59,8 +59,9 @@ export function PaymentDialog({ open, onOpenChange, studentId }: { open: boolean
           </div>
           {status === "PENDING" && (
             <div className="space-y-1.5">
-              <Label>Due Date</Label>
+              <Label>Due / Reminder Date</Label>
               <Input type="date" value={dueAt || toInputDate(new Date())} onChange={(e) => setDueAt(e.target.value)} />
+              <p className="text-xs text-muted-foreground">You'll be reminded to collect this fee on this date.</p>
             </div>
           )}
           <div className="space-y-1.5">
