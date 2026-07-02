@@ -9,6 +9,7 @@ import { prisma } from "../../config/prisma.js";
 import { NotFound } from "../../lib/errors.js";
 import { getPageParams, paginated } from "../../utils/pagination.js";
 import { logAudit } from "../../utils/audit.js";
+import { clearDeletionRequest } from "../deletion-requests/deletionRequests.routes.js";
 import { nextRollNo, nextEnrollmentNo, nextReceiptNo } from "../../utils/sequence.js";
 import { STUDENT_STATUSES, GENDERS, PROGRAMS, PAYMENT_MODES } from "../../lib/constants.js";
 
@@ -242,6 +243,7 @@ studentsRouter.delete(
       // Deleting the student cascades its admission and all payments.
       await tx.student.delete({ where: { id: student.id } });
     });
+    await clearDeletionRequest("Student", student.id);
     await logAudit({ user: req.user!, action: "DELETE", entity: "Student", entityId: student.id, label: `${student.name} (${student.rollNo})` });
     res.json({ deleted: true });
   })

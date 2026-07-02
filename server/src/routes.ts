@@ -22,6 +22,7 @@ import { exportRouter } from "./modules/import-export/export.routes.js";
 import { importRouter } from "./modules/import-export/import.routes.js";
 import { backupRouter } from "./modules/backup/backup.routes.js";
 import { auditRouter } from "./modules/audit/audit.routes.js";
+import { deletionRequestsRouter } from "./modules/deletion-requests/deletionRequests.routes.js";
 
 export const router = Router();
 
@@ -48,3 +49,4 @@ router.use("/export", exportRouter);
 router.use("/import", importRouter);
 router.use("/backup", backupRouter);
 router.use("/audit", auditRouter);
+router.use("/deletion-requests", deletionRequestsRouter);

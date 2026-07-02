@@ -20,8 +20,9 @@ import { useStudents, useStudentMutations } from "@/hooks/useData";
 import { useCourses } from "@/hooks/useMeta";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useSelection } from "@/hooks/useSelection";
+import { useMarkForDeletion } from "@/hooks/useData";
 import { confirmTwice } from "@/lib/confirm";
-import { bulkDelete } from "@/lib/bulk";
+import { bulkDelete, bulkMarkForDeletion } from "@/lib/bulk";
 import { downloadFile, errMessage } from "@/lib/api";
 import { currency, fmtDate } from "@/lib/format";
 import { useAuth } from "@/store/auth";
@@ -32,9 +33,16 @@ export default function Students() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { remove } = useStudentMutations();
+  const mark = useMarkForDeletion();
   const onDelete = (id: string, name: string) => {
     if (!confirmTwice(`Delete student "${name}"? This removes their admission and all payment records, and reopens the original lead.`)) return;
     remove.mutate(id, { onSuccess: () => toast.success("Student deleted"), onError: (e) => toast.error(errMessage(e)) });
+  };
+  const onMark = (id: string, name: string, rollNo: string) => {
+    mark.mutate({ entity: "Student", entityId: id, label: `${name} (${rollNo})` }, {
+      onSuccess: () => toast.success("Marked for deletion — admin will review."),
+      onError: (e) => toast.error(errMessage(e)),
+    });
   };
   const [search, setSearch] = useState("");
   const debounced = useDebounce(search);
@@ -51,6 +59,15 @@ export default function Students() {
   const [addOpen, setAddOpen] = useState(false);
 
   const bulkRemove = async () => {
+    if (!isAdmin) {
+      setBulkBusy(true);
+      const rows = (data?.data ?? []).filter((s) => sel.isSelected(s.id));
+      const { ok } = await bulkMarkForDeletion("Student", rows.map((s) => ({ id: s.id, label: `${s.name} (${s.rollNo})` })));
+      setBulkBusy(false);
+      sel.clear();
+      toast.success(`${ok} marked for deletion — admin will review.`);
+      return;
+    }
     if (!confirmTwice(`Delete ${sel.count} selected student(s)? This removes their admissions and payment records and reopens the original leads.`)) return;
     setBulkBusy(true);
     const { ok, fail } = await bulkDelete("students", sel.ids);
@@ -80,7 +97,7 @@ export default function Students() {
         }
       />
 
-      {isAdmin && <BulkBar count={sel.count} noun="students" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} />}
+      <BulkBar count={sel.count} noun="students" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} mark={!isAdmin} actionLabel={isAdmin ? "Delete Selected" : "Mark to Delete"} />
 
       <Card>
         <div className="flex flex-col gap-3 p-4 sm:flex-row">
@@ -109,11 +126,9 @@ export default function Students() {
         <Table>
           <TableHeader>
             <TableRow>
-              {isAdmin && (
-                <TableHead className="w-10">
-                  <Checkbox checked={sel.allSelected(pageIds)} onCheckedChange={() => sel.toggleAll(pageIds)} aria-label="Select all" />
-                </TableHead>
-              )}
+              <TableHead className="w-10">
+                <Checkbox checked={sel.allSelected(pageIds)} onCheckedChange={() => sel.toggleAll(pageIds)} aria-label="Select all" />
+              </TableHead>
               <TableHead>Student</TableHead>
               <TableHead>Roll No</TableHead>
               <TableHead>Course</TableHead>
@@ -126,14 +141,12 @@ export default function Students() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading && Array.from({ length: 6 }).map((_, i) => <TableRow key={i}><TableCell colSpan={isAdmin ? 10 : 9}><Skeleton className="h-8 w-full" /></TableCell></TableRow>)}
+            {isLoading && Array.from({ length: 6 }).map((_, i) => <TableRow key={i}><TableCell colSpan={10}><Skeleton className="h-8 w-full" /></TableCell></TableRow>)}
             {data?.data.map((s) => (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => navigate(`/students/${s.id}`)} data-state={sel.isSelected(s.id) ? "selected" : undefined}>
-                {isAdmin && (
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox checked={sel.isSelected(s.id)} onCheckedChange={() => sel.toggle(s.id)} aria-label="Select student" />
-                  </TableCell>
-                )}
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                  <Checkbox checked={sel.isSelected(s.id)} onCheckedChange={() => sel.toggle(s.id)} aria-label="Select student" />
+                </TableCell>
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <Avatar name={s.name} color={s.course?.color} size={34} />
@@ -153,8 +166,12 @@ export default function Students() {
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
                     <ContactButtons phone={s.phone} />
-                    {user?.role === "ADMIN" && (
+                    {isAdmin ? (
                       <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" title="Delete student" onClick={() => onDelete(s.id, s.name)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button variant="ghost" size="icon-sm" className="text-amber-600 hover:bg-amber-500/10" title="Mark to delete" onClick={() => onMark(s.id, s.name, s.rollNo)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}

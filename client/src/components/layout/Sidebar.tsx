@@ -16,9 +16,11 @@ import {
   GitBranch,
   ScrollText,
   TrendingUp,
+  Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
+import { useDeletionRequestCount } from "@/hooks/useData";
 
 // `staff: true` → visible to counselors/reception. Admin sees everything.
 const NAV = [
@@ -35,6 +37,7 @@ const NAV = [
   { to: "/counselors", label: "Staff", icon: Headset },
   { to: "/campaigns", label: "Campaigns", icon: Megaphone },
   { to: "/reports", label: "Reports", icon: FileText },
+  { to: "/deletion-requests", label: "Deletion Requests", icon: Trash2 },
   { to: "/activity-log", label: "Activity Log", icon: ScrollText },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
@@ -43,6 +46,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
   const visible = NAV.filter((n) => isAdmin || n.staff);
+  const { data: delCount } = useDeletionRequestCount(isAdmin);
   const settings = (window as unknown as { __crmSettings?: { instituteName?: string } }).__crmSettings;
 
   return (
@@ -78,7 +82,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             {({ isActive }) => (
               <>
                 <item.icon className={cn("h-[18px] w-[18px] shrink-0", isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground")} />
-                {item.label}
+                <span className="flex-1">{item.label}</span>
+                {item.to === "/deletion-requests" && !!delCount && delCount > 0 && (
+                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">
+                    {delCount > 99 ? "99+" : delCount}
+                  </span>
+                )}
               </>
             )}
           </NavLink>

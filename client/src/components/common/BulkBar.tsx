@@ -8,12 +8,16 @@ export function BulkBar({
   busy,
   onDelete,
   onClear,
+  actionLabel = "Delete Selected",
+  mark = false,
 }: {
   count: number;
   noun?: string;
   busy?: boolean;
   onDelete: () => void;
   onClear: () => void;
+  actionLabel?: string;
+  mark?: boolean; // true → "mark to delete" style (not a hard delete)
 }) {
   if (count === 0) return null;
   return (
@@ -26,8 +30,8 @@ export function BulkBar({
         <Button variant="ghost" size="sm" onClick={onClear} disabled={busy}>
           <X className="h-4 w-4" /> Clear
         </Button>
-        <Button variant="destructive" size="sm" onClick={onDelete} disabled={busy}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Delete Selected
+        <Button variant={mark ? "outline" : "destructive"} size="sm" onClick={onDelete} disabled={busy}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} {actionLabel}
         </Button>
       </div>
     </div>

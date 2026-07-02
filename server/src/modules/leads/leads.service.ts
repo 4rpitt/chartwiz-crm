@@ -3,6 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { NotFound, Conflict } from "../../lib/errors.js";
 import { logActivity } from "../../utils/activity.js";
 import { logAudit } from "../../utils/audit.js";
+import { clearDeletionRequest } from "../deletion-requests/deletionRequests.routes.js";
 import { nextLeadCode } from "../../utils/sequence.js";
 import { getPageParams, paginated } from "../../utils/pagination.js";
 import { STAGE_TO_STATUS, LEAD_STAGES } from "../../lib/constants.js";
@@ -240,6 +241,7 @@ export async function deleteLead(user: JwtPayload, id: string) {
   }
   // Cascades remove activities, notes, tasks, follow-ups, and tags.
   await prisma.lead.delete({ where: { id } });
+  await clearDeletionRequest("Lead", id);
   await logAudit({ user, action: "DELETE", entity: "Lead", entityId: id, label: `${existing.studentName} (${existing.code})` });
   return { ok: true, deleted: true };
 }

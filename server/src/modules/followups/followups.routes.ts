@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../middleware/asyncHandler.js";
 import { authenticate } from "../../middleware/auth.js";
+import { requireRole } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { zId } from "../../lib/zod.js";
 import { prisma } from "../../config/prisma.js";
@@ -97,6 +98,7 @@ followupsRouter.patch(
 
 followupsRouter.delete(
   "/:id",
+  requireRole("ADMIN"),
   validate({ params: zId }),
   asyncHandler(async (req, res) => {
     await prisma.followUp.delete({ where: { id: req.params.id } });

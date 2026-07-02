@@ -252,6 +252,44 @@ export function useNotifications() {
   });
 }
 
+// ── Deletion requests (mark to delete → admin reviews) ────────────────────────
+export interface DeletionRequest {
+  id: string;
+  entity: string;
+  entityId: string;
+  label: string | null;
+  reason: string | null;
+  requestedByName: string;
+  requestedByRole: string | null;
+  createdAt: string;
+}
+
+export function useMarkForDeletion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { entity: string; entityId: string; label?: string; reason?: string }) =>
+      (await api.post("/deletion-requests", input)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["deletion-requests"] }),
+  });
+}
+
+export function useDeletionRequests(params: Record<string, unknown> = {}) {
+  return useQuery({
+    queryKey: ["deletion-requests", params],
+    queryFn: async () => (await api.get<Paginated<DeletionRequest>>("/deletion-requests", { params })).data,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useDeletionRequestCount(enabled = true) {
+  return useQuery({
+    queryKey: ["deletion-requests", "count"],
+    queryFn: async () => (await api.get<{ count: number }>("/deletion-requests/count")).data.count,
+    refetchInterval: 60_000,
+    enabled,
+  });
+}
+
 // ── Analytics ────────────────────────────────────────────────────────────────
 export function useAnalytics() {
   return useQuery({

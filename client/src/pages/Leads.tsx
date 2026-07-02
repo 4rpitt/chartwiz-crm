@@ -21,8 +21,9 @@ import { useLeads, useDeleteLead, type LeadFilters } from "@/hooks/useLeads";
 import { useCourses, useSources, useCounselors, useCampaigns } from "@/hooks/useMeta";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useSelection } from "@/hooks/useSelection";
+import { useMarkForDeletion } from "@/hooks/useData";
 import { confirmTwice } from "@/lib/confirm";
-import { bulkDelete } from "@/lib/bulk";
+import { bulkDelete, bulkMarkForDeletion } from "@/lib/bulk";
 import { downloadFile, errMessage } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -53,14 +54,25 @@ export default function Leads() {
   const isAdmin = user?.role === "ADMIN";
   const pageIds = (data?.data ?? []).map((l) => l.id);
 
+  const mark = useMarkForDeletion();
+
   const bulkRemove = async () => {
-    if (!confirmTwice(`Delete ${sel.count} selected lead(s)? This also removes their notes, tasks, follow-ups and timeline.`)) return;
-    setBulkBusy(true);
-    const { ok, fail } = await bulkDelete("leads", sel.ids);
-    setBulkBusy(false);
-    sel.clear();
-    qc.invalidateQueries();
-    toast.success(`${ok} deleted${fail ? `, ${fail} skipped (converted leads)` : ""}`);
+    if (isAdmin) {
+      if (!confirmTwice(`Delete ${sel.count} selected lead(s)? This also removes their notes, tasks, follow-ups and timeline.`)) return;
+      setBulkBusy(true);
+      const { ok, fail } = await bulkDelete("leads", sel.ids);
+      setBulkBusy(false);
+      sel.clear();
+      qc.invalidateQueries();
+      toast.success(`${ok} deleted${fail ? `, ${fail} skipped (converted leads)` : ""}`);
+    } else {
+      setBulkBusy(true);
+      const rows = (data?.data ?? []).filter((l) => sel.isSelected(l.id));
+      const { ok } = await bulkMarkForDeletion("Lead", rows.map((l) => ({ id: l.id, label: `${l.studentName} (${l.code})` })));
+      setBulkBusy(false);
+      sel.clear();
+      toast.success(`${ok} marked for deletion — admin will review.`);
+    }
   };
 
   const onDelete = (id: string, name: string) => {
@@ -69,6 +81,16 @@ export default function Leads() {
       onSuccess: () => toast.success("Lead deleted"),
       onError: (e) => toast.error(errMessage(e)),
     });
+  };
+
+  const onMark = (id: string, name: string, code: string) => {
+    mark.mutate(
+      { entity: "Lead", entityId: id, label: `${name} (${code})` },
+      {
+        onSuccess: () => toast.success("Marked for deletion — admin will review."),
+        onError: (e) => toast.error(errMessage(e)),
+      }
+    );
   };
 
   const set = (patch: Partial<LeadFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }));
@@ -111,7 +133,7 @@ export default function Leads() {
         }
       />
 
-      {isAdmin && <BulkBar count={sel.count} noun="leads" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} />}
+      <BulkBar count={sel.count} noun="leads" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} mark={!isAdmin} actionLabel={isAdmin ? "Delete Selected" : "Mark to Delete"} />
 
       <Card>
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
@@ -147,11 +169,9 @@ export default function Leads() {
           <Table>
             <TableHeader>
               <TableRow>
-                {isAdmin && (
-                  <TableHead className="w-10">
-                    <Checkbox checked={sel.allSelected(pageIds)} onCheckedChange={() => sel.toggleAll(pageIds)} aria-label="Select all" />
-                  </TableHead>
-                )}
+                <TableHead className="w-10">
+                  <Checkbox checked={sel.allSelected(pageIds)} onCheckedChange={() => sel.toggleAll(pageIds)} aria-label="Select all" />
+                </TableHead>
                 <TableHead>Lead</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Course</TableHead>
@@ -168,7 +188,7 @@ export default function Leads() {
               {isLoading &&
                 Array.from({ length: 8 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={isAdmin ? 11 : 10}>
+                    <TableCell colSpan={11}>
                       <Skeleton className="h-8 w-full" />
                     </TableCell>
                   </TableRow>
@@ -176,11 +196,9 @@ export default function Leads() {
               {!isLoading &&
                 data?.data.map((lead) => (
                   <TableRow key={lead.id} className="cursor-pointer" onClick={() => navigate(`/leads/${lead.id}`)} data-state={sel.isSelected(lead.id) ? "selected" : undefined}>
-                    {isAdmin && (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Checkbox checked={sel.isSelected(lead.id)} onCheckedChange={() => sel.toggle(lead.id)} aria-label="Select lead" />
-                      </TableCell>
-                    )}
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Checkbox checked={sel.isSelected(lead.id)} onCheckedChange={() => sel.toggle(lead.id)} aria-label="Select lead" />
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar name={lead.studentName} color={lead.assignedTo?.avatarColor} size={34} />
@@ -229,8 +247,12 @@ export default function Leads() {
                     <TableCell onClick={(e) => e.stopPropagation()} className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <ContactButtons leadId={lead.id} phone={lead.phone} />
-                        {user?.role === "ADMIN" && (
+                        {isAdmin ? (
                           <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" title="Delete lead" onClick={() => onDelete(lead.id, lead.studentName)}>
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        ) : (
+                          <Button variant="ghost" size="icon-sm" className="text-amber-600 hover:bg-amber-500/10" title="Mark to delete" onClick={() => onMark(lead.id, lead.studentName, lead.code)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         )}

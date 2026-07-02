@@ -47,6 +47,26 @@ model User {
 }
 
 // ───────────────────────────────────────────────────────────────────────────
+// DeletionRequest — non-admins can "mark to delete"; admins review & delete.
+// entity: Lead | Student | Task | Payment | FollowUp | Course | Campaign | User
+// ───────────────────────────────────────────────────────────────────────────
+model DeletionRequest {
+  id              String   @id @default(cuid())
+  entity          String
+  entityId        String
+  label           String?  // human-friendly (name / code)
+  reason          String?
+  requestedById   String?
+  requestedByName String   @default("")
+  requestedByRole String?
+  createdAt       DateTime @default(now())
+
+  @@unique([entity, entityId])
+  @@index([entity])
+  @@index([createdAt])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
 // AuditLog — records who did what (create/update/delete/login) across the CRM.
 // Admin-only visibility. userName/label are denormalized so the trail survives
 // even if the user or target record is later removed.

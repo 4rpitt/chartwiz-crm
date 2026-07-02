@@ -2,11 +2,13 @@ import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../../middleware/asyncHandler.js";
 import { authenticate } from "../../middleware/auth.js";
+import { requireRole } from "../../middleware/rbac.js";
 import { validate } from "../../middleware/validate.js";
 import { zId } from "../../lib/zod.js";
 import { prisma } from "../../config/prisma.js";
 import { logActivity } from "../../utils/activity.js";
 import { logAudit } from "../../utils/audit.js";
+import { clearDeletionRequest } from "../deletion-requests/deletionRequests.routes.js";
 import { PRIORITIES, TASK_STATUSES } from "../../lib/constants.js";
 import { getPageParams, paginated } from "../../utils/pagination.js";
 
@@ -83,10 +85,12 @@ tasksRouter.patch(
 
 tasksRouter.delete(
   "/:id",
+  requireRole("ADMIN"),
   validate({ params: zId }),
   asyncHandler(async (req, res) => {
     const t = await prisma.task.findUnique({ where: { id: req.params.id }, select: { title: true } });
     await prisma.task.delete({ where: { id: req.params.id } });
+    await clearDeletionRequest("Task", req.params.id);
     await logAudit({ user: req.user!, action: "DELETE", entity: "Task", entityId: req.params.id, label: t?.title ?? req.params.id });
     res.json({ ok: true });
   })

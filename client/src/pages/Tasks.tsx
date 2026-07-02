@@ -14,10 +14,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { EmptyState } from "@/components/common/EmptyState";
 import { BulkBar } from "@/components/common/BulkBar";
 import { PriorityBadge } from "@/components/common/StageBadge";
-import { useTasks, useTaskMutations } from "@/hooks/useData";
+import { useTasks, useTaskMutations, useMarkForDeletion } from "@/hooks/useData";
 import { useSelection } from "@/hooks/useSelection";
+import { useAuth } from "@/store/auth";
 import { confirmTwice } from "@/lib/confirm";
-import { bulkDelete } from "@/lib/bulk";
+import { bulkDelete, bulkMarkForDeletion } from "@/lib/bulk";
 import { PRIORITIES } from "@/types/enums";
 import { fmtDateTime, isOverdue } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,9 @@ export default function Tasks() {
   const params = tab === "all" ? {} : tab === "pending" ? { status: "PENDING" } : { status: "COMPLETED" };
   const { data } = useTasks({ ...params, pageSize: 100 });
   const { update, remove } = useTaskMutations();
+  const mark = useMarkForDeletion();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
   const sel = useSelection();
@@ -37,6 +41,15 @@ export default function Tasks() {
   const tasks = data?.data ?? [];
 
   const bulkRemove = async () => {
+    if (!isAdmin) {
+      setBulkBusy(true);
+      const rows = tasks.filter((t) => sel.isSelected(t.id));
+      const { ok } = await bulkMarkForDeletion("Task", rows.map((t) => ({ id: t.id, label: t.title })));
+      setBulkBusy(false);
+      sel.clear();
+      toast.success(`${ok} marked for deletion — admin will review.`);
+      return;
+    }
     if (!confirmTwice(`Delete ${sel.count} selected task(s)?`)) return;
     setBulkBusy(true);
     const { ok, fail } = await bulkDelete("tasks", sel.ids);
@@ -49,7 +62,7 @@ export default function Tasks() {
   return (
     <div>
       <PageHeader title="Tasks" subtitle="Your personal to-dos" actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> New Task</Button>} />
-      <BulkBar count={sel.count} noun="tasks" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} />
+      <BulkBar count={sel.count} noun="tasks" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} mark={!isAdmin} actionLabel={isAdmin ? "Delete Selected" : "Mark to Delete"} />
       <Card>
         <div className="p-4">
           <Tabs value={tab} onValueChange={setTab}>
@@ -76,19 +89,31 @@ export default function Tasks() {
                 </div>
               </div>
               <PriorityBadge priority={t.priority} />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-destructive"
-                title="Delete task"
-                onClick={() => {
-                  if (confirmTwice(`Delete task "${t.title}"?`)) {
-                    remove.mutate(t.id, { onSuccess: () => toast.success("Task deleted") });
-                  }
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              {isAdmin ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-destructive"
+                  title="Delete task"
+                  onClick={() => {
+                    if (confirmTwice(`Delete task "${t.title}"?`)) {
+                      remove.mutate(t.id, { onSuccess: () => toast.success("Task deleted") });
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-amber-600 hover:bg-amber-500/10"
+                  title="Mark to delete"
+                  onClick={() => mark.mutate({ entity: "Task", entityId: t.id, label: t.title }, { onSuccess: () => toast.success("Marked for deletion — admin will review.") })}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           ))}
         </CardContent>

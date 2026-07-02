@@ -22,6 +22,7 @@ import Campaigns from "@/pages/Campaigns";
 import Reports from "@/pages/Reports";
 import Settings from "@/pages/Settings";
 import ActivityLog from "@/pages/ActivityLog";
+import DeletionRequests from "@/pages/DeletionRequests";
 import NotFound from "@/pages/NotFound";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -116,6 +117,7 @@ export default function App() {
         <Route path="/campaigns" element={<AdminRoute><Campaigns /></AdminRoute>} />
         <Route path="/reports" element={<AdminRoute><Reports /></AdminRoute>} />
         <Route path="/activity-log" element={<AdminRoute><ActivityLog /></AdminRoute>} />
+        <Route path="/deletion-requests" element={<AdminRoute><DeletionRequests /></AdminRoute>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
