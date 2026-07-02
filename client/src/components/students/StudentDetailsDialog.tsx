@@ -15,8 +15,6 @@ import { toast } from "sonner";
 
 type Form = Record<string, string>;
 
-const FIELDS_TEXT = (k: string) => k; // identity helper for keys
-
 /** Resizes an image file to a small JPEG data URL so it stays light in the local DB. */
 function fileToResizedDataUrl(file: File, max = 480): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -43,6 +41,40 @@ function fileToResizedDataUrl(file: File, max = 480): Promise<string> {
   });
 }
 
+// Module-level field components — defined once, so they are NOT recreated on every
+// keystroke (recreating them was what made the input lose focus after one character).
+function Fld({ label, value, onChange, type = "text", placeholder }: { label: string; value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <Input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
+function SelField({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: string[] }) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+        <SelectContent>
+          {options.map((o) => <SelectItem key={o} value={o}>{o[0] + o.slice(1).toLowerCase()}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <h4 className="rounded-md bg-foreground px-3 py-1.5 text-sm font-semibold text-background">{title}</h4>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
+    </div>
+  );
+}
+
 export function StudentDetailsDialog({ open, onOpenChange, student }: { open: boolean; onOpenChange: (o: boolean) => void; student: Student }) {
   const { update } = useStudentMutations();
   const [form, setForm] = useState<Form>({});
@@ -67,6 +99,7 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
   }, [open, student]);
 
   const upd = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const V = (k: string) => form[k] ?? "";
 
   const onPhoto = async (file?: File) => {
     if (!file) return;
@@ -82,7 +115,6 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
 
   const submit = async () => {
     const payload: Record<string, unknown> = { ...form, photoUrl: photo || null };
-    // empty strings → null
     Object.keys(payload).forEach((k) => {
       if (payload[k] === "") payload[k] = null;
     });
@@ -95,32 +127,6 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
       toast.error(errMessage(e));
     }
   };
-
-  const T = ({ k, label, type = "text", placeholder }: { k: string; label: string; type?: string; placeholder?: string }) => (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <Input type={type} value={form[FIELDS_TEXT(k)] ?? ""} placeholder={placeholder} onChange={(e) => upd(k, e.target.value)} />
-    </div>
-  );
-
-  const Sel = ({ k, label, options }: { k: string; label: string; options: string[] }) => (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <Select value={form[k] || ""} onValueChange={(v) => upd(k, v)}>
-        <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-        <SelectContent>
-          {options.map((o) => <SelectItem key={o} value={o}>{o[0] + o.slice(1).toLowerCase()}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-
-  const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
-    <div className="space-y-3">
-      <h4 className="rounded-md bg-foreground px-3 py-1.5 text-sm font-semibold text-background">{title}</h4>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{children}</div>
-    </div>
-  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -147,48 +153,48 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
           </div>
 
           <Section title="1. Personal Information">
-            <T k="name" label="Full Name" />
-            <T k="dateOfBirth" label="Date of Birth" type="date" />
-            <Sel k="gender" label="Gender" options={[...GENDERS]} />
-            <T k="nationality" label="Nationality" />
-            <T k="phone" label="Phone No" />
-            <T k="email" label="Email Address" type="email" />
-            <div className="sm:col-span-2"><T k="address" label="Address" /></div>
-            <T k="city" label="City" />
-            <T k="postalCode" label="Postal Code" />
-            <T k="aadhaarNo" label="Aadhaar No" />
-            <T k="state" label="State" />
+            <Fld label="Full Name" value={V("name")} onChange={(v) => upd("name", v)} />
+            <Fld label="Date of Birth" type="date" value={V("dateOfBirth")} onChange={(v) => upd("dateOfBirth", v)} />
+            <SelField label="Gender" options={[...GENDERS]} value={V("gender")} onChange={(v) => upd("gender", v)} />
+            <Fld label="Nationality" value={V("nationality")} onChange={(v) => upd("nationality", v)} />
+            <Fld label="Phone No" value={V("phone")} onChange={(v) => upd("phone", v)} />
+            <Fld label="Email Address" type="email" value={V("email")} onChange={(v) => upd("email", v)} />
+            <div className="sm:col-span-2"><Fld label="Address" value={V("address")} onChange={(v) => upd("address", v)} /></div>
+            <Fld label="City" value={V("city")} onChange={(v) => upd("city", v)} />
+            <Fld label="Postal Code" value={V("postalCode")} onChange={(v) => upd("postalCode", v)} />
+            <Fld label="Aadhaar No" value={V("aadhaarNo")} onChange={(v) => upd("aadhaarNo", v)} />
+            <Fld label="State" value={V("state")} onChange={(v) => upd("state", v)} />
           </Section>
 
           <Section title="2. Course Opted">
-            <Sel k="preferredProgram" label="Preferred Program" options={[...PROGRAMS]} />
-            <T k="batch" label="Batch" />
-            <Sel k="status" label="Status" options={[...STUDENT_STATUSES]} />
+            <SelField label="Preferred Program" options={[...PROGRAMS]} value={V("preferredProgram")} onChange={(v) => upd("preferredProgram", v)} />
+            <Fld label="Batch" value={V("batch")} onChange={(v) => upd("batch", v)} />
+            <SelField label="Status" options={[...STUDENT_STATUSES]} value={V("status")} onChange={(v) => upd("status", v)} />
           </Section>
 
           <Section title="3. Parent / Guardian Information">
-            <T k="fatherName" label="Father's Name" />
-            <T k="fatherOccupation" label="Father's Occupation" />
-            <T k="fatherContact" label="Father's Contact No" />
-            <T k="motherName" label="Mother's Name" />
-            <T k="motherOccupation" label="Mother's Occupation" />
-            <T k="motherContact" label="Mother's Contact No" />
-            <T k="guardianName" label="Guardian's Name (if applicable)" />
-            <T k="guardianRelation" label="Relationship with Student" />
-            <T k="guardianContact" label="Guardian Contact No" />
+            <Fld label="Father's Name" value={V("fatherName")} onChange={(v) => upd("fatherName", v)} />
+            <Fld label="Father's Occupation" value={V("fatherOccupation")} onChange={(v) => upd("fatherOccupation", v)} />
+            <Fld label="Father's Contact No" value={V("fatherContact")} onChange={(v) => upd("fatherContact", v)} />
+            <Fld label="Mother's Name" value={V("motherName")} onChange={(v) => upd("motherName", v)} />
+            <Fld label="Mother's Occupation" value={V("motherOccupation")} onChange={(v) => upd("motherOccupation", v)} />
+            <Fld label="Mother's Contact No" value={V("motherContact")} onChange={(v) => upd("motherContact", v)} />
+            <Fld label="Guardian's Name (if applicable)" value={V("guardianName")} onChange={(v) => upd("guardianName", v)} />
+            <Fld label="Relationship with Student" value={V("guardianRelation")} onChange={(v) => upd("guardianRelation", v)} />
+            <Fld label="Guardian Contact No" value={V("guardianContact")} onChange={(v) => upd("guardianContact", v)} />
           </Section>
 
           <Section title="4. Emergency Contact">
-            <T k="emergencyName" label="Name" />
-            <T k="emergencyRelation" label="Relationship" />
-            <T k="emergencyContact" label="Contact No" />
+            <Fld label="Name" value={V("emergencyName")} onChange={(v) => upd("emergencyName", v)} />
+            <Fld label="Relationship" value={V("emergencyRelation")} onChange={(v) => upd("emergencyRelation", v)} />
+            <Fld label="Contact No" value={V("emergencyContact")} onChange={(v) => upd("emergencyContact", v)} />
           </Section>
 
           <div className="space-y-3">
             <h4 className="rounded-md bg-foreground px-3 py-1.5 text-sm font-semibold text-background">5. Additional Information</h4>
             <div className="space-y-1.5">
               <Label>From where did you come to know our institute?</Label>
-              <Textarea value={form.howHeard ?? ""} onChange={(e) => upd("howHeard", e.target.value)} placeholder="Social media / friends / Google / website…" />
+              <Textarea value={V("howHeard")} onChange={(e) => upd("howHeard", e.target.value)} placeholder="Social media / friends / Google / website…" />
             </div>
           </div>
         </div>

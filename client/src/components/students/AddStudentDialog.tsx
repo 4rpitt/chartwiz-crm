@@ -19,6 +19,32 @@ const empty = {
   totalFee: "", discount: "", initialPayment: "", paymentMode: "CASH",
 };
 
+/** Module-level field so it is NOT recreated on every keystroke (that caused focus loss). */
+function Fld({
+  label,
+  value,
+  onChange,
+  type = "text",
+  placeholder,
+  required,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label>
+        {label} {required && <span className="text-destructive">*</span>}
+      </Label>
+      <Input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  );
+}
+
 export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { create } = useStudentMutations();
   const { data: courses } = useCourses();
@@ -49,30 +75,23 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
     }
   };
 
-  const T = ({ k, label, type = "text", ph, req }: { k: keyof typeof empty; label: string; type?: string; ph?: string; req?: boolean }) => (
-    <div className="space-y-1.5">
-      <Label>{label} {req && <span className="text-destructive">*</span>}</Label>
-      <Input type={type} value={f[k]} placeholder={ph} onChange={(e) => upd(k, e.target.value)} />
-    </div>
-  );
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add Student</DialogTitle>
-          <DialogDescription>Add an existing / old student directly. Full personal, parent & emergency details can be filled from the student's Admission Form after saving.</DialogDescription>
+          <DialogDescription>Add an existing / old student directly. Full personal, parent &amp; emergency details can be filled from the student's Admission Form after saving.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <T k="name" label="Full Name" req ph="Student name" />
-            <T k="phone" label="Phone No" req ph="9876543210" />
-            <T k="email" label="Email" type="email" />
-            <T k="parentName" label="Parent / Guardian Name" />
-            <T k="city" label="City" />
-            <T k="state" label="State" />
-            <T k="joinedAt" label="Joined / Admission Date" type="date" />
+            <Fld label="Full Name" value={f.name} onChange={(v) => upd("name", v)} required placeholder="Student name" />
+            <Fld label="Phone No" value={f.phone} onChange={(v) => upd("phone", v)} required placeholder="9876543210" />
+            <Fld label="Email" type="email" value={f.email} onChange={(v) => upd("email", v)} />
+            <Fld label="Parent / Guardian Name" value={f.parentName} onChange={(v) => upd("parentName", v)} />
+            <Fld label="City" value={f.city} onChange={(v) => upd("city", v)} />
+            <Fld label="State" value={f.state} onChange={(v) => upd("state", v)} />
+            <Fld label="Joined / Admission Date" type="date" value={f.joinedAt} onChange={(v) => upd("joinedAt", v)} />
             <div className="space-y-1.5">
               <Label>Program</Label>
               <Select value={f.preferredProgram} onValueChange={(v) => upd("preferredProgram", v)}>
@@ -83,7 +102,7 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
           </section>
 
           <section className="space-y-4 rounded-lg border border-border p-4">
-            <p className="text-sm font-semibold">Course & Fees <span className="font-normal text-muted-foreground">(optional)</span></p>
+            <p className="text-sm font-semibold">Course &amp; Fees <span className="font-normal text-muted-foreground">(optional)</span></p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Course</Label>
@@ -92,10 +111,10 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
                   <SelectContent>{courses?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <T k="batch" label="Batch" ph="2026 Morning" />
-              <T k="totalFee" label="Total Fee" type="number" />
-              <T k="discount" label="Discount" type="number" />
-              <T k="initialPayment" label="Amount Paid Now" type="number" />
+              <Fld label="Batch" value={f.batch} onChange={(v) => upd("batch", v)} placeholder="2026 Morning" />
+              <Fld label="Total Fee" type="number" value={f.totalFee} onChange={(v) => upd("totalFee", v)} />
+              <Fld label="Discount" type="number" value={f.discount} onChange={(v) => upd("discount", v)} />
+              <Fld label="Amount Paid Now" type="number" value={f.initialPayment} onChange={(v) => upd("initialPayment", v)} />
               <div className="space-y-1.5">
                 <Label>Payment Mode</Label>
                 <Select value={f.paymentMode} onValueChange={(v) => upd("paymentMode", v)}>
@@ -104,7 +123,7 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
                 </Select>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">Enter a course + total fee to track fees & pending balance. Leave blank to add just the student.</p>
+            <p className="text-xs text-muted-foreground">Enter a course + total fee to track fees &amp; pending balance. Leave blank to add just the student.</p>
           </section>
         </div>
 

@@ -21,6 +21,9 @@ if errorlevel 1 (
   exit /b 1
 )
 
+REM --- Ensure the server config exists (created from the template on first run) ---
+if not exist "server\.env" copy "server\.env.example" "server\.env" >nul
+
 echo [1/3] Installing components...
 call npm install
 if errorlevel 1 goto failed
