@@ -1,0 +1,55 @@
+@echo off
+title ChartWiz CRM - First Time Setup
+cd /d "%~dp0"
+
+echo ============================================================
+echo    CHARTWIZ CRM  -  First time setup
+echo    This runs only once and may take a few minutes.
+echo    Please keep this window open until it finishes.
+echo ============================================================
+echo.
+
+REM --- Check Node.js is installed ---
+where node >nul 2>nul
+if errorlevel 1 (
+  echo [!] Node.js is not installed on this computer.
+  echo.
+  echo     Please install it once from:  https://nodejs.org
+  echo     Choose the "LTS" version, install it, then run this again.
+  echo.
+  pause
+  exit /b 1
+)
+
+echo [1/3] Installing components...
+call npm install
+if errorlevel 1 goto failed
+
+echo.
+echo [2/3] Building the application...
+call npm run build
+if errorlevel 1 goto failed
+
+echo.
+echo [3/3] Creating a desktop shortcut...
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$d=[Environment]::GetFolderPath('Desktop'); $w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut($d+'\ChartWiz CRM.lnk'); $s.TargetPath='%~dp0ChartWiz CRM.vbs'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0icon.ico'; $s.Save()" 2>nul
+
+echo.
+echo ============================================================
+echo    Setup complete!  Starting ChartWiz CRM...
+echo    From now on, just double-click the "ChartWiz CRM"
+echo    icon on your Desktop.
+echo ============================================================
+timeout /t 3 >nul
+
+start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
+exit /b 0
+
+:failed
+echo.
+echo [X] Setup did not complete. Please take a screenshot of this
+echo     window and send it for help.
+echo.
+pause
+exit /b 1

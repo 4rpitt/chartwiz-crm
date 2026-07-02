@@ -1,0 +1,53 @@
+@echo off
+title ChartWiz CRM - Update
+cd /d "%~dp0"
+
+echo ============================================================
+echo    CHARTWIZ CRM  -  Update to the latest version
+echo    Your data is safe. A backup is taken first.
+echo ============================================================
+echo.
+
+REM --- Safety backup of the database before anything changes ---
+if exist "server\prisma\dev.db" (
+  echo [1/5] Backing up your data...
+  if not exist "server\backups" mkdir "server\backups"
+  powershell -NoProfile -Command "Copy-Item 'server\prisma\dev.db' ('server\backups\pre-update-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.db')" 2>nul
+)
+
+echo [2/5] Downloading the latest version...
+git pull
+if errorlevel 1 (
+  echo.
+  echo [!] Could not download updates. Make sure Git is installed
+  echo     and this folder was set up with "git clone".
+  pause
+  exit /b 1
+)
+
+echo [3/5] Updating components...
+call npm install
+if errorlevel 1 goto failed
+
+echo [4/5] Applying any database updates (your data is kept)...
+call npm run db:push --workspace server
+
+echo [5/5] Rebuilding the app...
+call npm run build
+if errorlevel 1 goto failed
+
+echo.
+echo ============================================================
+echo    Update complete!  Starting ChartWiz CRM...
+echo ============================================================
+timeout /t 2 >nul
+start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
+exit /b 0
+
+:failed
+echo.
+echo [X] Update did not finish. Take a screenshot of this window
+echo     and send it. Your data is safe (backup in server\backups).
+echo.
+pause
+exit /b 1

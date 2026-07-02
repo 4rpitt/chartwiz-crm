@@ -1,0 +1,87 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { prisma } from "../../config/prisma.js";
+import { logger } from "../../lib/logger.js";
+import { dayjs } from "../../utils/dates.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DB_PATH = path.resolve(__dirname, "../../../prisma/dev.db");
+const BACKUP_DIR = path.resolve(__dirname, "../../../backups");
+
+function ensureDir() {
+  if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+}
+
+export interface BackupFile {
+  name: string;
+  size: number;
+  createdAt: string;
+}
+
+export async function createBackup(label = "manual"): Promise<BackupFile> {
+  ensureDir();
+  // Checkpoint WAL so the .db file is fully up to date before copying.
+  try {
+    await prisma.$queryRawUnsafe("PRAGMA wal_checkpoint(TRUNCATE);");
+  } catch {
+    /* ignore */
+  }
+  const stamp = dayjs().format("YYYY-MM-DD_HH-mm-ss");
+  const name = `backup_${label}_${stamp}.db`;
+  const dest = path.join(BACKUP_DIR, name);
+  fs.copyFileSync(DB_PATH, dest);
+  const stat = fs.statSync(dest);
+  logger.info(`Backup created: ${name} (${stat.size} bytes)`);
+  return { name, size: stat.size, createdAt: new Date().toISOString() };
+}
+
+export function listBackups(): BackupFile[] {
+  ensureDir();
+  return fs
+    .readdirSync(BACKUP_DIR)
+    .filter((f) => f.endsWith(".db"))
+    .map((f) => {
+      const stat = fs.statSync(path.join(BACKUP_DIR, f));
+      return { name: f, size: stat.size, createdAt: stat.mtime.toISOString() };
+    })
+    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+}
+
+export function restoreBackup(name: string): void {
+  ensureDir();
+  const safe = path.basename(name); // prevent traversal
+  const src = path.join(BACKUP_DIR, safe);
+  if (!fs.existsSync(src)) throw new Error("Backup file not found");
+  // Snapshot current db before overwriting
+  fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore_${dayjs().format("YYYY-MM-DD_HH-mm-ss")}.db`));
+  fs.copyFileSync(src, DB_PATH);
+  logger.info(`Database restored from ${safe}. Restart recommended.`);
+}
+
+export function deleteBackup(name: string): void {
+  const safe = path.basename(name);
+  const target = path.join(BACKUP_DIR, safe);
+  if (fs.existsSync(target)) fs.unlinkSync(target);
+}
+
+export function backupFilePath(name: string): string {
+  return path.join(BACKUP_DIR, path.basename(name));
+}
+
+/** Schedules a daily automatic backup and prunes to the latest 14 auto-backups. */
+export function startBackupScheduler() {
+  const runDaily = async () => {
+    try {
+      await createBackup("auto");
+      // prune old auto-backups
+      const autos = listBackups().filter((b) => b.name.includes("_auto_"));
+      autos.slice(14).forEach((b) => deleteBackup(b.name));
+    } catch (e) {
+      logger.error("Auto-backup failed:", e);
+    }
+  };
+  // First run shortly after boot, then every 24h.
+  setTimeout(runDaily, 60_000);
+  setInterval(runDaily, 24 * 60 * 60 * 1000);
+}

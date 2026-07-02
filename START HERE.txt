@@ -1,0 +1,83 @@
+============================================================
+  CHARTWIZ CRM  —  Setup & daily use (Windows)
+============================================================
+
+WHAT THIS IS
+------------------------------------------------------------
+A private CRM that runs on ONE Windows computer in your office
+(the "main PC"). All data stays on that computer — nothing goes
+to the internet/cloud. Staff can use it either on that same PC
+or from their own computers on the same office Wi-Fi.
+
+
+STEP 1 — PUT THE FOLDER ON THE MAIN PC (one time)
+------------------------------------------------------------
+* Copy this whole "coaching-crm" folder onto the main PC
+  (for example into  C:\ChartWiz ).
+* Install Node.js once (free):  https://nodejs.org
+  Click the big "LTS" button, install, click Next/Finish.
+
+
+STEP 2 — FIRST-TIME SETUP (one time, on the main PC)
+------------------------------------------------------------
+* Double-click:   ChartWiz CRM.vbs
+* A black setup window runs for a few minutes and then the app
+  opens automatically. A "ChartWiz CRM" icon is added to the
+  Desktop.
+* If Windows Firewall asks, click "Allow access" (needed so
+  staff computers can connect).
+
+
+STEP 3 — OPEN THE APP EVERY DAY (main PC)
+------------------------------------------------------------
+* Just double-click the "ChartWiz CRM" Desktop icon.
+* It opens in its own app window and shows the login screen.
+
+
+LOGGING IN
+------------------------------------------------------------
+* ADMIN (owner) — sees everything, adds staff, sees Activity Log.
+      Email    : vikashrrr1@gmail.com
+      Password : admin123
+      (Change it after first login: top-right menu -> Change Password.)
+
+* STAFF — the admin creates each staff member:
+      Sidebar -> Staff -> Add User  (set their name, email = login ID,
+      and a password). Staff can only use: Leads, Pipeline, Students,
+      Admissions, Tasks, Follow Ups and Payments.
+
+* ADMIN can review everything staff did (added / deleted / logins)
+  under  Activity Log.
+
+
+LETTING STAFF USE THEIR OWN COMPUTERS (optional)
+------------------------------------------------------------
+Staff do NOT install anything. While the main PC is running ChartWiz:
+1. Open the file  "ChartWiz - Staff Link.txt"  (created next to this
+   file) — it shows a link like  http://192.168.x.x:4000
+2. Send that link to your staff. On their computer they open it in
+   Microsoft Edge or Chrome and sign in with their own ID & password.
+3. To get a real app icon on a staff PC: open the link in Edge/Chrome,
+   then menu (…) -> Apps -> "Install this site as an app".
+
+Notes:
+* The main PC must be ON and the app running for staff to connect.
+* All computers must be on the SAME Wi-Fi / office network.
+
+
+TO STOP THE APP
+------------------------------------------------------------
+* You can just close the app window.
+* To fully stop it in the background: double-click  Stop CRM.bat
+
+
+GOOD TO KNOW
+------------------------------------------------------------
+* All data lives on the main PC (file: server\prisma\dev.db).
+* A backup is made automatically every day (also in
+  Settings -> Database & Backup, where you can back up / restore).
+* Forgot a password? The admin can reset any staff password in
+  Staff -> edit user. (Passwords can't be "read back" — only reset.)
+
+Need help? Take a screenshot of any error window and send it.
+============================================================

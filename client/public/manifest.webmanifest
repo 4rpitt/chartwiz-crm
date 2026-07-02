@@ -1,0 +1,13 @@
+{
+  "name": "ChartWiz CRM",
+  "short_name": "ChartWiz",
+  "description": "ChartWiz CRM — leads, admissions, students, fees & analytics",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#6366f1",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

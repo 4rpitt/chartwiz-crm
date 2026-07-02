@@ -1,0 +1,31 @@
+node_modules/
+dist/
+build/
+.env
+*.local
+
+# SQLite database files
+server/prisma/*.db
+server/prisma/*.db-journal
+server/prisma/*.db-shm
+server/prisma/*.db-wal
+
+# Backups
+server/backups/*.db
+server/backups/*.sqlite
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Uploads
+server/uploads/
+
+# generated at runtime
+ChartWiz - Staff Link.txt

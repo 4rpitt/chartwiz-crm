@@ -1,0 +1,506 @@
+// Coaching CRM — normalized relational schema (SQLite)
+// NOTE: SQLite via Prisma does not support native enums. Enumerated values are stored as
+// String columns and validated by Zod + shared constants (see src/lib/constants.ts and
+// client/src/types). Allowed values are documented inline next to each such field.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Users & auth
+// roles: ADMIN | COUNSELOR | RECEPTION
+// ───────────────────────────────────────────────────────────────────────────
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  phone        String?
+  passwordHash String
+  role         String    @default("COUNSELOR") // ADMIN | COUNSELOR | RECEPTION
+  avatarColor  String    @default("#6366f1")
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  assignedLeads   Lead[]         @relation("LeadAssignee")
+  createdLeads    Lead[]         @relation("LeadCreator")
+  activities      Activity[]
+  notes           Note[]
+  tasks           Task[]
+  followUps       FollowUp[]
+  admissions      Admission[]    @relation("AdmissionCounselor")
+  paymentsTaken   Payment[]      @relation("PaymentCollector")
+  notifications   Notification[]
+  noteEdits       NoteHistory[]
+  auditLogs       AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// AuditLog — records who did what (create/update/delete/login) across the CRM.
+// Admin-only visibility. userName/label are denormalized so the trail survives
+// even if the user or target record is later removed.
+// action: CREATE | UPDATE | DELETE | CONVERT | LOGIN
+// entity: Lead | Student | Admission | Payment | Course | Campaign | User | Task | FollowUp | Note | Auth
+// ───────────────────────────────────────────────────────────────────────────
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  userName  String   @default("System")
+  userRole  String?
+  action    String
+  entity    String
+  entityId  String?
+  label     String?  // human-friendly target (e.g. lead name/code)
+  meta      String?  // JSON string with extra detail
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([entity])
+  @@index([createdAt])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Lead sources (Meta Ads, Instagram, Facebook, Referral, Walk In, Google, …)
+// Admin can add custom sources.
+// ───────────────────────────────────────────────────────────────────────────
+model LeadSource {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  color     String   @default("#64748b")
+  icon      String?
+  isSystem  Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  leads Lead[]
+
+  @@index([isActive])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Courses
+// ───────────────────────────────────────────────────────────────────────────
+model Course {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String?  @unique
+  fee         Float    @default(0)
+  durationMonths Int?
+  description String?
+  color       String   @default("#0ea5e9")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  leads      Lead[]
+  admissions Admission[]
+  students   Student[]
+
+  @@index([isActive])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Campaigns (Meta ad attribution + performance)
+// ───────────────────────────────────────────────────────────────────────────
+model Campaign {
+  id            String   @id @default(cuid())
+  name          String
+  adSet         String?
+  adName        String?
+  platform      String   @default("META") // META | FACEBOOK | INSTAGRAM | GOOGLE | OTHER
+  budget        Float    @default(0)
+  costPerLead   Float    @default(0)
+  externalId    String?  // Meta campaign id, optional
+  isActive      Boolean  @default(true)
+  startDate     DateTime?
+  endDate       DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  leads Lead[]
+
+  @@unique([name, adSet, adName])
+  @@index([isActive])
+  @@index([platform])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Tags (free-form labels) + Lead↔Tag many-to-many
+// ───────────────────────────────────────────────────────────────────────────
+model Tag {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  color     String    @default("#64748b")
+  createdAt DateTime  @default(now())
+
+  leads LeadTag[]
+}
+
+model LeadTag {
+  leadId String
+  tagId  String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([leadId, tagId])
+  @@index([tagId])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Lead — the core pipeline entity
+// stage:  NEW | CONTACTED | INTERESTED | DEMO_SCHEDULED | DEMO_COMPLETED |
+//         FOLLOW_UP | NEGOTIATION | JOINED | LOST
+// status: ACTIVE | CONVERTED | LOST | INACTIVE
+// priority: LOW | MEDIUM | HIGH
+// ───────────────────────────────────────────────────────────────────────────
+model Lead {
+  id            String   @id @default(cuid())
+  code          String   @unique // human-friendly Lead ID e.g. LD-00001
+
+  // Student / contact details
+  studentName      String
+  parentName       String?
+  phone            String
+  altPhone         String?
+  emergencyContact String?  // emergency contact number
+  email            String?
+  className        String?  // "Class 10", "Class 12", "Dropper", etc.
+  school           String?
+  board            String?  // CBSE | ICSE | STATE | IB | OTHER
+  qualification    String?  // educational qualification
+  city             String?
+  state            String?
+
+  // Interest / attribution
+  courseId      String?
+  sourceId      String?
+  campaignId    String?
+  utmSource     String?
+  utmMedium     String?
+  utmCampaign   String?
+  utmContent    String?
+
+  // Pipeline
+  assignedToId  String?
+  createdById   String?
+  priority      String   @default("MEDIUM")
+  stage         String   @default("NEW")
+  status        String   @default("ACTIVE")
+  leadScore     Int      @default(0)
+
+  // Dates
+  expectedJoinDate DateTime?
+  lastContactAt    DateTime?
+  nextFollowUpAt   DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Conversion link
+  convertedAt   DateTime?
+  studentId     String?   @unique
+  student       Student?  @relation(fields: [studentId], references: [id])
+
+  remarks       String?
+
+  // Relations
+  course     Course?     @relation(fields: [courseId], references: [id])
+  source     LeadSource? @relation(fields: [sourceId], references: [id])
+  campaign   Campaign?   @relation(fields: [campaignId], references: [id])
+  assignedTo User?       @relation("LeadAssignee", fields: [assignedToId], references: [id])
+  createdBy  User?       @relation("LeadCreator", fields: [createdById], references: [id])
+
+  tags       LeadTag[]
+  activities Activity[]
+  notes      Note[]
+  tasks      Task[]
+  followUps  FollowUp[]
+  admission  Admission?
+
+  @@index([stage])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([campaignId])
+  @@index([sourceId])
+  @@index([courseId])
+  @@index([phone])
+  @@index([createdAt])
+  @@index([nextFollowUpAt])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Activity — immutable timeline log for a lead
+// type: LEAD_CREATED | LEAD_EDITED | STAGE_CHANGED | COUNSELOR_CHANGED |
+//       PHONE_CALL | WHATSAPP_OPENED | DEMO_SCHEDULED | DEMO_COMPLETED |
+//       FOLLOWUP_ADDED | FOLLOWUP_COMPLETED | NOTE_ADDED | TASK_ADDED |
+//       ADMISSION_CREATED | PAYMENT_ADDED | STATUS_CHANGED | IMPORTED
+// ───────────────────────────────────────────────────────────────────────────
+model Activity {
+  id        String   @id @default(cuid())
+  leadId    String
+  userId    String?
+  type      String
+  title     String
+  meta      String?  // JSON string with structured detail (from/to, amounts, etc.)
+  createdAt DateTime @default(now())
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([leadId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Notes (rich text) with edit history
+// ───────────────────────────────────────────────────────────────────────────
+model Note {
+  id        String   @id @default(cuid())
+  leadId    String
+  authorId  String?
+  body      String   // rich text (HTML/markdown)
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lead    Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  author  User?         @relation(fields: [authorId], references: [id])
+  history NoteHistory[]
+
+  @@index([leadId])
+}
+
+model NoteHistory {
+  id        String   @id @default(cuid())
+  noteId    String
+  editorId  String?
+  body      String
+  createdAt DateTime @default(now())
+
+  note   Note  @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  editor User? @relation(fields: [editorId], references: [id])
+
+  @@index([noteId])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Tasks (per counselor, optionally attached to a lead)
+// priority: LOW | MEDIUM | HIGH    status: PENDING | COMPLETED
+// ───────────────────────────────────────────────────────────────────────────
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  leadId      String?
+  assigneeId  String?
+  priority    String    @default("MEDIUM")
+  status      String    @default("PENDING")
+  dueAt       DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lead     Lead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignee User? @relation(fields: [assigneeId], references: [id])
+
+  @@index([assigneeId])
+  @@index([status])
+  @@index([dueAt])
+  @@index([leadId])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Follow-ups (scheduled touchpoints on a lead)
+// status: PENDING | COMPLETED | MISSED    priority: LOW | MEDIUM | HIGH
+// ───────────────────────────────────────────────────────────────────────────
+model FollowUp {
+  id          String    @id @default(cuid())
+  leadId      String
+  userId      String?
+  scheduledAt DateTime
+  priority    String    @default("MEDIUM")
+  status      String    @default("PENDING")
+  reminder    Boolean   @default(true)
+  notes       String?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([leadId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([userId])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Admission — converts a Lead into a Student
+// paymentMode: CASH | CARD | UPI | BANK_TRANSFER | CHEQUE | OTHER
+// ───────────────────────────────────────────────────────────────────────────
+model Admission {
+  id              String   @id @default(cuid())
+  enrollmentNo    String   @unique
+  leadId          String?  @unique // null for directly-added (old) students
+  studentId       String   @unique
+  courseId        String
+  counselorId     String?
+  batch           String?
+  admissionDate   DateTime @default(now())
+  totalFee        Float    @default(0)
+  discount        Float    @default(0)
+  netFee          Float    @default(0) // totalFee - discount
+  paymentMode     String   @default("CASH")
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  lead      Lead?   @relation(fields: [leadId], references: [id])
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course    Course  @relation(fields: [courseId], references: [id])
+  counselor User?   @relation("AdmissionCounselor", fields: [counselorId], references: [id])
+
+  @@index([courseId])
+  @@index([admissionDate])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Student — an admitted customer (independent module, linked to its origin Lead)
+// status: ACTIVE | COMPLETED | DROPPED
+// ───────────────────────────────────────────────────────────────────────────
+model Student {
+  id            String   @id @default(cuid())
+  rollNo        String   @unique
+  leadId        String?  @unique // origin lead (history preserved)
+  name          String
+  parentName    String?
+  phone         String
+  altPhone      String?
+  email         String?
+  className     String?
+  school        String?
+  city          String?
+  state         String?
+  courseId      String?
+  batch         String?
+  status        String   @default("ACTIVE")
+  joinedAt      DateTime @default(now())
+
+  // ── Admission form: Personal Information ───────────────────────────────
+  photoUrl         String?   // student photo (base64 data URL, stored locally)
+  dateOfBirth      DateTime?
+  gender           String?   // MALE | FEMALE | OTHER
+  nationality      String?   @default("Indian")
+  address          String?
+  postalCode       String?
+  aadhaarNo        String?
+  preferredProgram String?   // ONLINE | OFFLINE
+
+  // ── Parent / Guardian Information ──────────────────────────────────────
+  fatherName       String?
+  fatherOccupation String?
+  fatherContact    String?
+  motherName       String?
+  motherOccupation String?
+  motherContact    String?
+  guardianName     String?
+  guardianRelation String?
+  guardianContact  String?
+
+  // ── Emergency Contact ──────────────────────────────────────────────────
+  emergencyName     String?
+  emergencyRelation String?
+  emergencyContact  String?
+
+  // ── Additional ─────────────────────────────────────────────────────────
+  howHeard      String?   // how they heard about the institute
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  course    Course?    @relation(fields: [courseId], references: [id])
+  admission Admission?
+  payments  Payment[]
+  lead      Lead?      @relation
+
+  @@index([status])
+  @@index([courseId])
+  @@index([phone])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Payments (installments against a student)
+// mode: CASH | CARD | UPI | BANK_TRANSFER | CHEQUE | OTHER
+// status: PAID | PENDING
+// ───────────────────────────────────────────────────────────────────────────
+model Payment {
+  id            String    @id @default(cuid())
+  receiptNo     String    @unique
+  studentId     String
+  collectedById String?
+  amount        Float
+  mode          String    @default("CASH")
+  status        String    @default("PAID")
+  paidAt        DateTime?
+  dueAt         DateTime?
+  installmentNo Int?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  student     Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  collectedBy User?   @relation("PaymentCollector", fields: [collectedById], references: [id])
+
+  @@index([studentId])
+  @@index([status])
+  @@index([dueAt])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Notifications (per user; in-app)
+// type: FOLLOWUP_TODAY | FOLLOWUP_OVERDUE | UPCOMING_ADMISSION |
+//       PENDING_PAYMENT | NEW_LEAD | TASK_DUE | SYSTEM
+// ───────────────────────────────────────────────────────────────────────────
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  type      String
+  title     String
+  body      String?
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Settings — single-row key/value store for institute config
+// ───────────────────────────────────────────────────────────────────────────
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String   // JSON-encoded value
+  updatedAt DateTime @updatedAt
+}

@@ -1,0 +1,89 @@
+import os from "node:os";
+import path from "node:path";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { createApp } from "./app.js";
+import { env } from "./config/env.js";
+import { prisma, enableWal } from "./config/prisma.js";
+import { logger } from "./lib/logger.js";
+import { startBackupScheduler } from "./modules/backup/backup.service.js";
+import { startExcelExportScheduler } from "./modules/import-export/exportAll.service.js";
+import { openBrowser } from "./utils/openBrowser.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/** First non-internal IPv4 address (the LAN IP staff use to reach this PC). */
+function lanIp(): string | null {
+  const ifaces = os.networkInterfaces();
+  for (const name of Object.keys(ifaces)) {
+    for (const iface of ifaces[name] ?? []) {
+      if (iface.family === "IPv4" && !iface.internal) return iface.address;
+    }
+  }
+  return null;
+}
+
+/** Writes a shareable note with the staff access link, next to the launcher. */
+function writeStaffLink(staffUrl: string | null): void {
+  try {
+    const root = path.resolve(__dirname, "../..");
+    const body = staffUrl
+      ? `ChartWiz CRM — Staff access\r\n\r\nWhile this computer is running ChartWiz CRM, your staff can open it\r\nfrom any computer on the SAME Wi-Fi / network by visiting:\r\n\r\n    ${staffUrl}\r\n\r\nEach person signs in with the ID (email) & password the admin created for them.\r\nTip: in Edge/Chrome open the link, then menu -> Apps -> "Install this site as an app"\r\nto get a ChartWiz icon on their desktop.\r\n`
+      : `ChartWiz CRM — Staff access\r\n\r\nCould not detect a network address. Connect this PC to Wi-Fi/LAN and restart.\r\n`;
+    fs.writeFileSync(path.join(root, "ChartWiz - Staff Link.txt"), body);
+  } catch {
+    /* best-effort */
+  }
+}
+
+async function bootstrap() {
+  await enableWal();
+
+  // Verify DB connectivity at startup (the schema is pushed by `db:init`).
+  try {
+    await prisma.$queryRawUnsafe("SELECT 1");
+  } catch (err) {
+    logger.error("Database not reachable. Run `npm run db:init`.", err);
+    process.exit(1);
+  }
+
+  const url = `http://localhost:${env.PORT}`;
+  const ip = lanIp();
+  const staffUrl = ip ? `http://${ip}:${env.PORT}` : null;
+  const app = createApp();
+  const server = app.listen(env.PORT, () => {
+    logger.info(`ChartWiz CRM ready → ${url}`);
+    if (staffUrl) logger.info(`Staff on the same network → ${staffUrl}`);
+    writeStaffLink(staffUrl);
+    if (env.OPEN_BROWSER) setTimeout(() => openBrowser(url), 800);
+  });
+
+  // If the app is already running, just open the browser to the existing instance.
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      logger.info(`Already running on ${url} — opening browser.`);
+      if (env.OPEN_BROWSER) openBrowser(url);
+      process.exit(0);
+    }
+    logger.error("Server error:", err);
+    process.exit(1);
+  });
+
+  // Daily automatic backup + daily Excel snapshot of all data
+  startBackupScheduler();
+  startExcelExportScheduler();
+
+  const shutdown = async (sig: string) => {
+    logger.info(`${sig} received, shutting down…`);
+    server.close();
+    await prisma.$disconnect();
+    process.exit(0);
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+}
+
+bootstrap().catch((err) => {
+  logger.error("Fatal bootstrap error:", err);
+  process.exit(1);
+});

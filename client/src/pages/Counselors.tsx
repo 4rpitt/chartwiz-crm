@@ -1,0 +1,171 @@
+import { useState } from "react";
+import { Plus, Headset, Pencil, Trash2 } from "lucide-react";
+import { PageHeader } from "@/components/common/PageHeader";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
+import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkBar } from "@/components/common/BulkBar";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useCounselors } from "@/hooks/useMeta";
+import { useSelection } from "@/hooks/useSelection";
+import { api, errMessage } from "@/lib/api";
+import { confirmTwice } from "@/lib/confirm";
+import { bulkDelete } from "@/lib/bulk";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/store/auth";
+import { cn } from "@/lib/utils";
+import { ROLES } from "@/types/enums";
+import { fromNow } from "@/lib/format";
+import type { User } from "@/types";
+import { toast } from "sonner";
+
+export default function Counselors() {
+  const { data: users } = useCounselors();
+  const { user: me } = useAuth();
+  const qc = useQueryClient();
+  const sel = useSelection();
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<User | null>(null);
+
+  const bulkRemove = async () => {
+    if (!confirmTwice(`Delete ${sel.count} selected user(s)?`)) return;
+    setBulkBusy(true);
+    const { ok, fail } = await bulkDelete("users", sel.ids);
+    setBulkBusy(false);
+    sel.clear();
+    qc.invalidateQueries();
+    toast.success(`${ok} deleted${fail ? `, ${fail} skipped` : ""}`);
+  };
+
+  const onDelete = async (u: User) => {
+    const linked = (u.stats?.assigned ?? 0) + (u.stats?.admissionsThisMonth ?? 0);
+    const first = linked > 0
+      ? `"${u.name}" has assigned leads/admissions. They will be deactivated (hidden but their records stay). Continue?`
+      : `Delete user "${u.name}" permanently?`;
+    if (!confirmTwice(first)) return;
+    try {
+      const { data } = await api.delete(`/users/${u.id}`);
+      qc.invalidateQueries({ queryKey: ["counselors"] });
+      qc.invalidateQueries({ queryKey: ["user-options"] });
+      toast.success(data?.archived ? "User deactivated" : "User deleted");
+    } catch (e) {
+      toast.error(errMessage(e));
+    }
+  };
+
+  return (
+    <div>
+      <PageHeader
+        title="Counselors & Staff"
+        subtitle="Manage your team and track performance"
+        actions={<Button onClick={() => { setEditing(null); setOpen(true); }}><Plus className="h-4 w-4" /> Add User</Button>}
+      />
+      <BulkBar count={sel.count} noun="users" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {users?.map((u) => (
+          <Card key={u.id} className={cn(!u.isActive && "opacity-60", sel.isSelected(u.id) && "ring-2 ring-primary")}>
+            <CardContent className="pt-5">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-3">
+                  {u.id !== me?.id && <Checkbox checked={sel.isSelected(u.id)} onCheckedChange={() => sel.toggle(u.id)} aria-label="Select user" />}
+                  <Avatar name={u.name} color={u.avatarColor} size={44} />
+                  <div>
+                    <p className="font-semibold">{u.name}</p>
+                    <p className="text-xs text-muted-foreground">{u.email}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="ghost" size="icon-sm" onClick={() => { setEditing(u); setOpen(true); }} title="Edit"><Pencil className="h-4 w-4" /></Button>
+                  {u.id !== me?.id && (
+                    <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" title="Delete user" onClick={() => onDelete(u)}><Trash2 className="h-4 w-4" /></Button>
+                  )}
+                </div>
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <Badge variant={u.role === "ADMIN" ? "default" : "secondary"}>{u.role}</Badge>
+                {!u.isActive && <Badge variant="destructive">Inactive</Badge>}
+                <span className="text-xs text-muted-foreground">{u.lastLoginAt ? `Active ${fromNow(u.lastLoginAt)}` : "Never logged in"}</span>
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+                <Stat label="Leads" value={u.stats?.assigned ?? 0} />
+                <Stat label="Converted" value={u.stats?.converted ?? 0} />
+                <Stat label="Conv. %" value={`${(u.stats?.conversion ?? 0).toFixed(0)}%`} />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <UserDialog open={open} onOpenChange={setOpen} user={editing} />
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div>
+      <p className="text-lg font-bold">{value}</p>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange: (o: boolean) => void; user: User | null }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ name: "", email: "", role: "COUNSELOR", phone: "", password: "", isActive: true });
+
+  const init = () => setForm({ name: user?.name ?? "", email: user?.email ?? "", role: user?.role ?? "COUNSELOR", phone: user?.phone ?? "", password: "", isActive: user?.isActive ?? true });
+
+  const submit = async () => {
+    if (!form.name || !form.email) return toast.error("Name and email required");
+    try {
+      if (user) {
+        const { password, ...rest } = form;
+        await api.patch(`/users/${user.id}`, { ...rest, ...(password ? { password } : {}) });
+      } else {
+        if (!form.password) return toast.error("Password required for new user");
+        await api.post("/auth/register", { name: form.name, email: form.email, role: form.role, phone: form.phone, password: form.password });
+      }
+      qc.invalidateQueries({ queryKey: ["counselors"] });
+      qc.invalidateQueries({ queryKey: ["user-options"] });
+      toast.success(user ? "User updated" : "User created");
+      onOpenChange(false);
+    } catch (e) {
+      toast.error(errMessage(e));
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (o) init(); onOpenChange(o); }}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>{user ? "Edit User" : "Add User"}</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>Role</Label>
+              <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5"><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+          </div>
+          <div className="space-y-1.5"><Label>{user ? "New Password (optional)" : "Password"}</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={user ? "Leave blank to keep" : "min 6 chars"} /></div>
+          {user && <div className="flex items-center justify-between"><Label>Active</Label><Switch checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c })} /></div>}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={submit}>{user ? "Save" : "Create"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
