@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { FollowUpReminder } from "./FollowUpReminder";
 import { cn } from "@/lib/utils";
 
 export function AppShell() {
@@ -33,6 +34,9 @@ export function AppShell() {
           </div>
         </main>
       </div>
+
+      {/* Daily "you have follow-ups to do" reminder popup */}
+      <FollowUpReminder />
     </div>
   );
 }
