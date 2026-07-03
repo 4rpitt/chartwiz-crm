@@ -2,6 +2,11 @@
 title ChartWiz CRM - Update
 cd /d "%~dp0"
 
+REM Ensure dev tools (TypeScript/Vite) install even if launched from the app.
+set "NODE_ENV="
+set "npm_config_production=false"
+set "npm_config_omit="
+
 echo ============================================================
 echo    CHARTWIZ CRM  -  Update to the latest version
 echo    Your data is safe. A backup is taken first.
@@ -30,7 +35,7 @@ if errorlevel 1 (
 )
 
 echo [3/5] Updating components...
-call npm install
+call npm install --include=dev
 if errorlevel 1 goto failed
 
 echo [4/5] Applying any database updates (your data is kept)...

@@ -2,6 +2,11 @@
 title ChartWiz CRM - First Time Setup
 cd /d "%~dp0"
 
+REM Ensure dev tools (TypeScript/Vite) are installed for building.
+set "NODE_ENV="
+set "npm_config_production=false"
+set "npm_config_omit="
+
 echo ============================================================
 echo    CHARTWIZ CRM  -  First time setup
 echo    This runs only once and may take a few minutes.
@@ -25,7 +30,7 @@ REM --- Ensure the server config exists (created from the template on first run)
 if not exist "server\.env" copy "server\.env.example" "server\.env" >nul
 
 echo [1/3] Installing components...
-call npm install
+call npm install --include=dev
 if errorlevel 1 goto failed
 
 echo.

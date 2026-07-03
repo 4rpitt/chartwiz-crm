@@ -42,7 +42,9 @@ systemRouter.post(
     res.json({ started: true });
     setTimeout(() => {
       try {
-        spawn("cmd", ["/c", "start", "", bat], { cwd: ROOT, detached: true, stdio: "ignore" }).unref();
+        // Launch with a clean, non-production env so npm installs the dev build tools.
+        const env = { ...process.env, NODE_ENV: "", npm_config_production: "false", npm_config_omit: "" };
+        spawn("cmd", ["/c", "start", "", bat], { cwd: ROOT, detached: true, stdio: "ignore", env }).unref();
       } catch (e) {
         logger.error("Failed to launch updater:", e);
       }
