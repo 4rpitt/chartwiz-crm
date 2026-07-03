@@ -223,6 +223,35 @@ export interface StudentDue {
   reminderAt: string | null;
 }
 
+// ── Batches ──────────────────────────────────────────────────────────────────
+export interface Batch {
+  id: string;
+  name: string;
+  courseId: string | null;
+  days: string[];
+  startTime: string | null;
+  endTime: string | null;
+  isActive: boolean;
+  course?: { id: string; name: string; color: string } | null;
+}
+
+export function useBatches(courseId?: string) {
+  return useQuery({
+    queryKey: ["batches", courseId ?? "all"],
+    queryFn: async () => (await api.get<Batch[]>("/batches", { params: courseId ? { courseId } : {} })).data,
+  });
+}
+
+export function useBatchMutations() {
+  const qc = useQueryClient();
+  const inv = () => qc.invalidateQueries({ queryKey: ["batches"] });
+  return {
+    create: useMutation({ mutationFn: async (data: Record<string, unknown>) => (await api.post("/batches", data)).data, onSuccess: inv }),
+    update: useMutation({ mutationFn: async ({ id, data }: { id: string; data: Record<string, unknown> }) => (await api.patch(`/batches/${id}`, data)).data, onSuccess: inv }),
+    remove: useMutation({ mutationFn: async (id: string) => (await api.delete(`/batches/${id}`)).data, onSuccess: inv }),
+  };
+}
+
 export function usePaymentDues() {
   return useQuery({
     queryKey: ["payments", "dues"],

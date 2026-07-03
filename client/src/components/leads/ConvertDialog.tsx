@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCourses } from "@/hooks/useMeta";
+import { useBatches } from "@/hooks/useData";
 import { useConvertLead } from "@/hooks/useData";
 import { PAYMENT_MODES } from "@/types/enums";
 import { currency, toInputDate } from "@/lib/format";
@@ -17,6 +18,7 @@ export function ConvertDialog({ open, onOpenChange, lead }: { open: boolean; onO
   const { data: courses } = useCourses();
   const convert = useConvertLead();
   const [courseId, setCourseId] = useState(lead.courseId ?? "");
+  const { data: batches } = useBatches(courseId || undefined);
   const [batch, setBatch] = useState("");
   const [admissionDate, setAdmissionDate] = useState(toInputDate(new Date()));
   const [totalFee, setTotalFee] = useState(0);
@@ -73,7 +75,10 @@ export function ConvertDialog({ open, onOpenChange, lead }: { open: boolean; onO
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label>Batch</Label>
-              <Input value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="2026 Morning" />
+              <Select value={batch} onValueChange={setBatch}>
+                <SelectTrigger><SelectValue placeholder={batches?.length ? "Select batch" : "No batches yet"} /></SelectTrigger>
+                <SelectContent>{batches?.map((b) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}</SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label>Admission Date</Label>

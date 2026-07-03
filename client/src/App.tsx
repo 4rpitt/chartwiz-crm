@@ -13,6 +13,7 @@ import Admissions from "@/pages/Admissions";
 import Students from "@/pages/Students";
 import StudentProfile from "@/pages/StudentProfile";
 import Courses from "@/pages/Courses";
+import Batches from "@/pages/Batches";
 import Payments from "@/pages/Payments";
 import Tasks from "@/pages/Tasks";
 import FollowUps from "@/pages/FollowUps";
@@ -112,6 +113,7 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         {/* Admin-only */}
         <Route path="/courses" element={<AdminRoute><Courses /></AdminRoute>} />
+        <Route path="/batches" element={<AdminRoute><Batches /></AdminRoute>} />
         <Route path="/analytics" element={<AdminRoute><Analytics /></AdminRoute>} />
         <Route path="/counselors" element={<AdminRoute><Counselors /></AdminRoute>} />
         <Route path="/campaigns" element={<AdminRoute><Campaigns /></AdminRoute>} />

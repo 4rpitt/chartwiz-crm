@@ -132,7 +132,29 @@ model Course {
   leads      Lead[]
   admissions Admission[]
   students   Student[]
+  batches    Batch[]
 
+  @@index([isActive])
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// Batch — a scheduled batch for a course (specific weekdays + time).
+// days: JSON array of weekday codes e.g. ["MON","WED","FRI"]
+// ───────────────────────────────────────────────────────────────────────────
+model Batch {
+  id        String   @id @default(cuid())
+  name      String
+  courseId  String?
+  days      String   @default("[]") // JSON array of MON..SUN
+  startTime String?  // "16:00"
+  endTime   String?  // "18:00"
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course Course? @relation(fields: [courseId], references: [id])
+
+  @@index([courseId])
   @@index([isActive])
 }
 

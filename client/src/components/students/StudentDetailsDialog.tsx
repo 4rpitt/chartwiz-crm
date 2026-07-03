@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStudentMutations } from "@/hooks/useData";
+import { useStudentMutations, useBatches } from "@/hooks/useData";
 import { GENDERS, PROGRAMS, STUDENT_STATUSES } from "@/types/enums";
 import { toInputDate } from "@/lib/format";
 import { errMessage } from "@/lib/api";
@@ -77,6 +77,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function StudentDetailsDialog({ open, onOpenChange, student }: { open: boolean; onOpenChange: (o: boolean) => void; student: Student }) {
   const { update } = useStudentMutations();
+  const { data: batches } = useBatches();
   const [form, setForm] = useState<Form>({});
   const [photo, setPhoto] = useState<string>("");
   const [uploading, setUploading] = useState(false);
@@ -168,7 +169,13 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
 
           <Section title="2. Course Opted">
             <SelField label="Preferred Program" options={[...PROGRAMS]} value={V("preferredProgram")} onChange={(v) => upd("preferredProgram", v)} />
-            <Fld label="Batch" value={V("batch")} onChange={(v) => upd("batch", v)} />
+            <div className="space-y-1.5">
+              <Label>Batch</Label>
+              <Select value={V("batch")} onValueChange={(v) => upd("batch", v)}>
+                <SelectTrigger><SelectValue placeholder={batches?.length ? "Select batch" : "No batches yet"} /></SelectTrigger>
+                <SelectContent>{batches?.map((b) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
             <SelField label="Status" options={[...STUDENT_STATUSES]} value={V("status")} onChange={(v) => upd("status", v)} />
           </Section>
 

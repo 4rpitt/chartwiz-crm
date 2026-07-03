@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useStudentMutations } from "@/hooks/useData";
+import { useStudentMutations, useBatches } from "@/hooks/useData";
 import { useCourses } from "@/hooks/useMeta";
 import { PROGRAMS, PAYMENT_MODES } from "@/types/enums";
 import { toInputDate } from "@/lib/format";
@@ -49,6 +49,7 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
   const { create } = useStudentMutations();
   const { data: courses } = useCourses();
   const [f, setF] = useState({ ...empty });
+  const { data: batches } = useBatches(f.courseId || undefined);
   const upd = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
 
   const submit = async () => {
@@ -111,7 +112,13 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
                   <SelectContent>{courses?.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <Fld label="Batch" value={f.batch} onChange={(v) => upd("batch", v)} placeholder="2026 Morning" />
+              <div className="space-y-1.5">
+                <Label>Batch</Label>
+                <Select value={f.batch} onValueChange={(v) => upd("batch", v)}>
+                  <SelectTrigger><SelectValue placeholder={batches?.length ? "Select batch" : "No batches — create in Batches"} /></SelectTrigger>
+                  <SelectContent>{batches?.map((b) => <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>)}</SelectContent>
+                </Select>
+              </div>
               <Fld label="Total Fee" type="number" value={f.totalFee} onChange={(v) => upd("totalFee", v)} />
               <Fld label="Discount" type="number" value={f.discount} onChange={(v) => upd("discount", v)} />
               <Fld label="Amount Paid Now" type="number" value={f.initialPayment} onChange={(v) => upd("initialPayment", v)} />

@@ -17,6 +17,7 @@ import {
   ScrollText,
   TrendingUp,
   Trash2,
+  CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/store/auth";
@@ -33,6 +34,7 @@ const NAV = [
   { to: "/tasks", label: "Tasks", icon: CheckSquare, staff: true },
   { to: "/follow-ups", label: "Follow Ups", icon: CalendarClock, staff: true },
   { to: "/courses", label: "Courses", icon: BookOpen },
+  { to: "/batches", label: "Batches", icon: CalendarDays },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/counselors", label: "Staff", icon: Headset },
   { to: "/campaigns", label: "Campaigns", icon: Megaphone },
