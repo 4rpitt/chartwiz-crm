@@ -10,6 +10,7 @@ import { useCourses } from "@/hooks/useMeta";
 import { PROGRAMS, PAYMENT_MODES } from "@/types/enums";
 import { toInputDate } from "@/lib/format";
 import { errMessage } from "@/lib/api";
+import { sanitizePhone, isValidPhone } from "@/lib/phone";
 import { toast } from "sonner";
 
 const empty = {
@@ -54,6 +55,7 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
 
   const submit = async () => {
     if (!f.name.trim() || !f.phone.trim()) return toast.error("Name and phone are required");
+    if (!isValidPhone(f.phone)) return toast.error("Phone number must be exactly 10 digits");
     const payload: Record<string, unknown> = {
       name: f.name, phone: f.phone, email: f.email || null, parentName: f.parentName || null,
       city: f.city || null, state: f.state || null, courseId: f.courseId || null,
@@ -87,7 +89,7 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
         <div className="space-y-5">
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Fld label="Full Name" value={f.name} onChange={(v) => upd("name", v)} required placeholder="Student name" />
-            <Fld label="Phone No" value={f.phone} onChange={(v) => upd("phone", v)} required placeholder="9876543210" />
+            <Fld label="Phone No" value={f.phone} onChange={(v) => upd("phone", sanitizePhone(v))} required placeholder="9876543210" />
             <Fld label="Email" type="email" value={f.email} onChange={(v) => upd("email", v)} />
             <Fld label="Parent / Guardian Name" value={f.parentName} onChange={(v) => upd("parentName", v)} />
             <Fld label="City" value={f.city} onChange={(v) => upd("city", v)} />

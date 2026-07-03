@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, CalendarDays, Pencil, Trash2, Clock } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -82,13 +82,14 @@ function BatchDialog({ open, onOpenChange, batch }: { open: boolean; onOpenChang
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
 
-  const init = () => {
+  useEffect(() => {
+    if (!open) return;
     setName(batch?.name ?? "");
     setCourseId(batch?.courseId ?? "");
     setDays(batch?.days ?? []);
     setStartTime(batch?.startTime ?? "");
     setEndTime(batch?.endTime ?? "");
-  };
+  }, [open, batch]);
 
   const toggleDay = (d: string) => setDays((s) => (s.includes(d) ? s.filter((x) => x !== d) : [...s, d]));
 
@@ -106,7 +107,7 @@ function BatchDialog({ open, onOpenChange, batch }: { open: boolean; onOpenChang
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) init(); onOpenChange(o); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{batch ? "Edit Batch" : "New Batch"}</DialogTitle></DialogHeader>
         <div className="space-y-4">

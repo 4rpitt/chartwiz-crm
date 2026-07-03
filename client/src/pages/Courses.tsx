@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, BookOpen, Pencil, Users2, GraduationCap, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -118,14 +118,15 @@ function CourseDialog({ open, onOpenChange, course }: { open: boolean; onOpenCha
   const [color, setColor] = useState(COLORS[0]);
   const [isActive, setIsActive] = useState(true);
 
-  const init = () => {
+  useEffect(() => {
+    if (!open) return;
     setName(course?.name ?? "");
     setFee(course?.fee ?? 0);
     setDuration(course?.durationMonths ?? 0);
     setDescription(course?.description ?? "");
     setColor(course?.color ?? COLORS[0]);
     setIsActive(course?.isActive ?? true);
-  };
+  }, [open, course]);
 
   const submit = async () => {
     if (!name.trim()) return toast.error("Name required");
@@ -141,7 +142,7 @@ function CourseDialog({ open, onOpenChange, course }: { open: boolean; onOpenCha
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) init(); onOpenChange(o); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{course ? "Edit Course" : "New Course"}</DialogTitle></DialogHeader>
         <div className="space-y-4">

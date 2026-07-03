@@ -69,7 +69,7 @@ export default function Pipeline() {
     <div className="flex h-[calc(100vh-7rem)] flex-col">
       <PageHeader
         title="Lead Pipeline"
-        subtitle="Drag cards between stages to update them"
+        subtitle={`${data?.columns.reduce((n, c) => n + c.leads.length, 0) ?? 0} leads · drag cards between stages to update them`}
         actions={
           <Button onClick={() => setAddOpen(true)}>
             <Plus className="h-4 w-4" /> New Lead

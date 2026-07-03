@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi } from "lucide-react";
+import { sanitizePhone, isValidPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -129,10 +130,14 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
   const qc = useQueryClient();
   const [form, setForm] = useState({ name: "", email: "", role: "COUNSELOR", phone: "", password: "", isActive: true });
 
-  const init = () => setForm({ name: user?.name ?? "", email: user?.email ?? "", role: user?.role ?? "COUNSELOR", phone: user?.phone ?? "", password: "", isActive: user?.isActive ?? true });
+  // Load the selected user's details whenever the dialog opens (works for programmatic open).
+  useEffect(() => {
+    if (open) setForm({ name: user?.name ?? "", email: user?.email ?? "", role: user?.role ?? "COUNSELOR", phone: user?.phone ?? "", password: "", isActive: user?.isActive ?? true });
+  }, [open, user]);
 
   const submit = async () => {
     if (!form.name || !form.email) return toast.error("Name and email required");
+    if (form.phone && !isValidPhone(form.phone)) return toast.error("Phone number must be exactly 10 digits");
     try {
       if (user) {
         const { password, ...rest } = form;
@@ -151,7 +156,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) init(); onOpenChange(o); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{user ? "Edit User" : "Add User"}</DialogTitle></DialogHeader>
         <div className="space-y-4">
@@ -165,7 +170,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
                 <SelectContent>{ROLES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5"><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>Phone (10 digits)</Label><Input inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: sanitizePhone(e.target.value) })} placeholder="9876543210" /></div>
           </div>
           <div className="space-y-1.5"><Label>{user ? "New Password (optional)" : "Password"}</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={user ? "Leave blank to keep" : "min 6 chars"} /></div>
           {user && <div className="flex items-center justify-between"><Label>Active</Label><Switch checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c })} /></div>}

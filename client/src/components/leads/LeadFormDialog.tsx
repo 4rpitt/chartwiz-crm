@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCourses, useSources, useUserOptions } from "@/hooks/useMeta";
 import { useCreateLead, useUpdateLead } from "@/hooks/useLeads";
+import { isValidPhone } from "@/lib/phone";
 import { LEAD_STAGES, PRIORITIES, STAGE_META } from "@/types/enums";
 import type { Lead } from "@/types";
 import { errMessage } from "@/lib/api";
@@ -52,6 +53,8 @@ export function LeadFormDialog({ open, onOpenChange, lead }: Props) {
   }, [open, lead, reset]);
 
   const onSubmit = async (values: FormValues) => {
+    if (!isValidPhone(values.phone ?? "")) return toast.error("Phone number must be exactly 10 digits");
+    if (values.emergencyContact && !isValidPhone(values.emergencyContact)) return toast.error("Emergency contact must be exactly 10 digits");
     const payload: Record<string, unknown> = { ...values };
     Object.keys(payload).forEach((k) => {
       if (payload[k] === "" || payload[k] === undefined) payload[k] = null;

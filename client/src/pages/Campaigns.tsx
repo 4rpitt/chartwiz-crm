@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Megaphone, TrendingUp, TrendingDown, Pencil, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -166,7 +166,8 @@ function CampaignDialog({ open, onOpenChange, campaign }: { open: boolean; onOpe
   const { create, update } = useCampaignMutations();
   const [form, setForm] = useState({ name: "", adSet: "", adName: "", platform: "META", budget: 0, costPerLead: 0 });
 
-  const init = () =>
+  useEffect(() => {
+    if (!open) return;
     setForm({
       name: campaign?.name ?? "",
       adSet: campaign?.adSet ?? "",
@@ -175,6 +176,7 @@ function CampaignDialog({ open, onOpenChange, campaign }: { open: boolean; onOpe
       budget: campaign?.budget ?? 0,
       costPerLead: campaign?.costPerLead ?? 0,
     });
+  }, [open, campaign]);
 
   const submit = async () => {
     if (!form.name.trim()) return toast.error("Name required");
@@ -189,7 +191,7 @@ function CampaignDialog({ open, onOpenChange, campaign }: { open: boolean; onOpe
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (o) init(); onOpenChange(o); }}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader><DialogTitle>{campaign ? "Edit Campaign" : "New Campaign"}</DialogTitle></DialogHeader>
         <div className="space-y-4">

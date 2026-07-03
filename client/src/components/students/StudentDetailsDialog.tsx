@@ -10,6 +10,7 @@ import { useStudentMutations, useBatches } from "@/hooks/useData";
 import { GENDERS, PROGRAMS, STUDENT_STATUSES } from "@/types/enums";
 import { toInputDate } from "@/lib/format";
 import { errMessage } from "@/lib/api";
+import { sanitizePhone, isValidPhone } from "@/lib/phone";
 import type { Student } from "@/types";
 import { toast } from "sonner";
 
@@ -115,6 +116,7 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
   };
 
   const submit = async () => {
+    if (form.phone && !isValidPhone(form.phone)) return toast.error("Phone number must be exactly 10 digits");
     const payload: Record<string, unknown> = { ...form, photoUrl: photo || null };
     Object.keys(payload).forEach((k) => {
       if (payload[k] === "") payload[k] = null;
@@ -158,7 +160,7 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
             <Fld label="Date of Birth" type="date" value={V("dateOfBirth")} onChange={(v) => upd("dateOfBirth", v)} />
             <SelField label="Gender" options={[...GENDERS]} value={V("gender")} onChange={(v) => upd("gender", v)} />
             <Fld label="Nationality" value={V("nationality")} onChange={(v) => upd("nationality", v)} />
-            <Fld label="Phone No" value={V("phone")} onChange={(v) => upd("phone", v)} />
+            <Fld label="Phone No" value={V("phone")} onChange={(v) => upd("phone", sanitizePhone(v))} />
             <Fld label="Email Address" type="email" value={V("email")} onChange={(v) => upd("email", v)} />
             <div className="sm:col-span-2"><Fld label="Address" value={V("address")} onChange={(v) => upd("address", v)} /></div>
             <Fld label="City" value={V("city")} onChange={(v) => upd("city", v)} />
