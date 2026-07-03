@@ -12,8 +12,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { EmptyState } from "@/components/common/EmptyState";
 import { StatusBadge } from "@/components/common/StageBadge";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { usePayments } from "@/hooks/useData";
-import { useDashboard } from "@/hooks/useData";
+import { usePayments, usePaymentSummary } from "@/hooks/useData";
 import { downloadFile } from "@/lib/api";
 import { currency, compactCurrency, fmtDate, fmtDateTime } from "@/lib/format";
 
@@ -22,7 +21,7 @@ export default function Payments() {
   const [filter, setFilter] = useState(params.get("filter") === "pending" ? "pending" : "");
   const [page, setPage] = useState(1);
   const { data, isLoading } = usePayments({ filter, page, pageSize: 25 });
-  const { data: k } = useDashboard();
+  const { data: sum } = usePaymentSummary();
 
   return (
     <div>
@@ -36,10 +35,11 @@ export default function Payments() {
         }
       />
 
-      <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Total Collected" value={compactCurrency(k?.totalRevenue ?? 0)} icon={IndianRupee} tone="green" hint={currency(k?.totalRevenue ?? 0)} />
-        <StatCard label="Pending Revenue" value={compactCurrency(k?.pendingRevenue ?? 0)} icon={Clock} tone="amber" />
-        <StatCard label="Total Admissions" value={k?.totalAdmissions ?? 0} icon={CheckCircle2} tone="primary" />
+      <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <StatCard label="Total Fees" value={compactCurrency(sum?.billed ?? 0)} icon={IndianRupee} tone="primary" hint={currency(sum?.billed ?? 0)} />
+        <StatCard label="Total Collected" value={compactCurrency(sum?.collected ?? 0)} icon={CheckCircle2} tone="green" hint={currency(sum?.collected ?? 0)} />
+        <StatCard label="Pending" value={compactCurrency(sum?.pending ?? 0)} icon={Clock} tone="amber" hint={currency(sum?.pending ?? 0)} />
+        <StatCard label="Students with Dues" value={sum?.studentsWithDues ?? 0} icon={Wallet} tone="red" />
       </div>
 
       <Card>

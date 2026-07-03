@@ -195,6 +195,21 @@ export function usePayments(params: Record<string, unknown> = {}) {
   });
 }
 
+export interface PaymentSummary {
+  collected: number;
+  billed: number;
+  pending: number;
+  studentsWithDues: number;
+  totalAdmissions: number;
+}
+
+export function usePaymentSummary() {
+  return useQuery({
+    queryKey: ["payments", "summary"],
+    queryFn: async () => (await api.get<PaymentSummary>("/payments/summary")).data,
+  });
+}
+
 export function usePaymentMutations() {
   const qc = useQueryClient();
   const inv = () => {

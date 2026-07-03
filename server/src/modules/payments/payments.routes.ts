@@ -31,6 +31,38 @@ const include = {
   collectedBy: { select: { id: true, name: true } },
 };
 
+/**
+ * Fee summary computed the SAME way as the student profile: per student,
+ * pending = net fee − amount collected. This stays correct whether or not a
+ * pending balance was recorded as a separate payment row.
+ */
+paymentsRouter.get(
+  "/summary",
+  asyncHandler(async (_req, res) => {
+    const students = await prisma.student.findMany({
+      select: {
+        admission: { select: { netFee: true } },
+        payments: { select: { amount: true, status: true } },
+      },
+    });
+    let collected = 0;
+    let billed = 0;
+    let pending = 0;
+    let studentsWithDues = 0;
+    for (const s of students) {
+      const net = s.admission?.netFee ?? 0;
+      const paid = s.payments.filter((p) => p.status === "PAID").reduce((a, p) => a + p.amount, 0);
+      collected += paid;
+      billed += net;
+      const due = Math.max(0, net - paid);
+      pending += due;
+      if (due > 0) studentsWithDues++;
+    }
+    const totalAdmissions = await prisma.admission.count();
+    res.json({ collected, billed, pending, studentsWithDues, totalAdmissions });
+  })
+);
+
 paymentsRouter.get(
   "/",
   asyncHandler(async (req, res) => {

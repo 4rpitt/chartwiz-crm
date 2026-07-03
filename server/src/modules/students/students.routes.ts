@@ -124,17 +124,34 @@ studentsRouter.post(
             paymentMode: b.paymentMode ?? "CASH",
           },
         });
-        if (b.initialPayment && b.initialPayment > 0) {
+        const netFee = totalFee - discount;
+        const paidNow = Math.min(Number(b.initialPayment) || 0, netFee);
+        if (paidNow > 0) {
           await tx.payment.create({
             data: {
               receiptNo: await nextReceiptNo(),
               studentId: created.id,
               collectedById: req.user!.sub,
-              amount: Math.min(b.initialPayment, totalFee - discount),
+              amount: paidNow,
               mode: b.paymentMode ?? "CASH",
               status: "PAID",
               paidAt: joinedAt,
               installmentNo: 1,
+            },
+          });
+        }
+        // Record the remaining balance as a pending payment so it shows under
+        // Pending fees and in fee reminders.
+        const remaining = netFee - paidNow;
+        if (remaining > 0) {
+          await tx.payment.create({
+            data: {
+              receiptNo: await nextReceiptNo(),
+              studentId: created.id,
+              amount: remaining,
+              mode: b.paymentMode ?? "CASH",
+              status: "PENDING",
+              installmentNo: paidNow > 0 ? 2 : 1,
             },
           });
         }
