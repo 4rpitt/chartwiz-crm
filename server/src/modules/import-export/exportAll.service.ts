@@ -201,23 +201,35 @@ export async function buildFullWorkbook() {
  *  - "ChartWiz Data (Latest).xlsx"  → always the current data (overwritten)
  *  - dated snapshot per day          → history (last 30 kept)
  */
+let writing = false;
 export async function writeDailyExcel(): Promise<string> {
-  if (!fs.existsSync(EXPORT_DIR)) fs.mkdirSync(EXPORT_DIR, { recursive: true });
-  const wb = await buildFullWorkbook();
-  const latest = path.join(EXPORT_DIR, LATEST_FILE);
-  const dated = path.join(EXPORT_DIR, `ChartWiz Data ${dayjs().format("YYYY-MM-DD")}.xlsx`);
-  await wb.xlsx.writeFile(latest);
-  await wb.xlsx.writeFile(dated);
-  logger.info(`Excel data written: ${LATEST_FILE}`);
-  return latest;
+  if (writing) return ""; // never run two exports at once (avoids blocking user actions)
+  writing = true;
+  try {
+    if (!fs.existsSync(EXPORT_DIR)) fs.mkdirSync(EXPORT_DIR, { recursive: true });
+    const wb = await buildFullWorkbook();
+    const latest = path.join(EXPORT_DIR, LATEST_FILE);
+    const dated = path.join(EXPORT_DIR, `ChartWiz Data ${dayjs().format("YYYY-MM-DD")}.xlsx`);
+    await wb.xlsx.writeFile(latest);
+    await wb.xlsx.writeFile(dated);
+    logger.info(`Excel data written: ${LATEST_FILE}`);
+    return latest;
+  } finally {
+    writing = false;
+  }
 }
 
-// Debounced "instant" refresh — coalesces a burst of changes into one write.
+// Debounced "near-instant" refresh — coalesces a burst of changes into ONE write a
+// few seconds after activity settles, so it never competes with a user's action.
 let refreshTimer: NodeJS.Timeout | null = null;
-export function scheduleExcelRefresh(delayMs = 5000): void {
+export function scheduleExcelRefresh(delayMs = 12000): void {
   if (refreshTimer) clearTimeout(refreshTimer);
   refreshTimer = setTimeout(async () => {
     refreshTimer = null;
+    if (writing) {
+      scheduleExcelRefresh(4000); // an export is running; try again shortly
+      return;
+    }
     try {
       await writeDailyExcel();
     } catch (e) {

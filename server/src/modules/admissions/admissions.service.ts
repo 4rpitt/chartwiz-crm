@@ -84,19 +84,33 @@ export async function convertLead(user: JwtPayload, input: ConvertInput) {
       },
     });
 
-    // optional immediate payment + a pending balance installment
-    if (input.initialPayment && input.initialPayment > 0) {
-      const amount = Math.min(input.initialPayment, netFee);
+    // Immediate payment (if any) + the remaining balance as a PENDING installment,
+    // so the dues show under the Payments "Pending" tab and in fee reminders.
+    const paidNow = Math.min(Number(input.initialPayment) || 0, netFee);
+    if (paidNow > 0) {
       await tx.payment.create({
         data: {
           receiptNo: await nextReceiptNo(),
           studentId: student.id,
           collectedById: user.sub,
-          amount,
+          amount: paidNow,
           mode: input.paymentMode ?? "CASH",
           status: "PAID",
           paidAt: admissionDate,
           installmentNo: 1,
+        },
+      });
+    }
+    const remaining = netFee - paidNow;
+    if (remaining > 0) {
+      await tx.payment.create({
+        data: {
+          receiptNo: await nextReceiptNo(),
+          studentId: student.id,
+          amount: remaining,
+          mode: input.paymentMode ?? "CASH",
+          status: "PENDING",
+          installmentNo: paidNow > 0 ? 2 : 1,
         },
       });
     }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,11 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [f, setF] = useState({ ...empty });
   const { data: batches } = useBatches(f.courseId || undefined);
   const upd = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
+
+  // Start fresh each time the dialog opens (don't keep stale text after cancel).
+  useEffect(() => {
+    if (open) setF({ ...empty, joinedAt: toInputDate(new Date()) });
+  }, [open]);
 
   const submit = async () => {
     if (!f.name.trim() || !f.phone.trim()) return toast.error("Name and phone are required");
