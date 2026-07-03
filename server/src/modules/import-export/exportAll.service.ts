@@ -7,14 +7,16 @@ import { dayjs } from "../../utils/dates.js";
 import { logger } from "../../lib/logger.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const EXPORT_DIR = path.resolve(__dirname, "../../../exports");
+// Easy-to-find folder next to the launcher: C:\ChartWiz\ChartWiz Data (Excel)
+const EXPORT_DIR = path.resolve(__dirname, "../../../..", "ChartWiz Data (Excel)");
+const LATEST_FILE = "ChartWiz Data (Latest).xlsx";
 
 const fmt = (d: Date | null | undefined) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
 const day = (d: Date | null | undefined) => (d ? dayjs(d).format("YYYY-MM-DD") : "");
 
 /** Collects every table into a multi-sheet workbook definition. */
 export async function gatherAllSheets(): Promise<Sheet[]> {
-  const [leads, students, admissions, payments, campaigns, followUps, tasks, courses, users] =
+  const [leads, students, admissions, payments, campaigns, followUps, tasks, courses, users, batches, sources] =
     await Promise.all([
       prisma.lead.findMany({ include: { course: true, source: true, campaign: true, assignedTo: true }, orderBy: { createdAt: "desc" } }),
       prisma.student.findMany({ include: { course: true, admission: true, payments: true }, orderBy: { joinedAt: "desc" } }),
@@ -25,6 +27,8 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
       prisma.task.findMany({ include: { assignee: true, lead: true }, orderBy: { createdAt: "desc" } }),
       prisma.course.findMany({ include: { _count: { select: { leads: true, students: true } } } }),
       prisma.user.findMany(),
+      prisma.batch.findMany({ include: { course: true }, orderBy: { name: "asc" } }),
+      prisma.leadSource.findMany({ include: { _count: { select: { leads: true } } }, orderBy: { name: "asc" } }),
     ]);
 
   const sheets: Sheet[] = [
@@ -62,7 +66,7 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
         { header: "Mother", key: "motherName" }, { header: "Mother Occupation", key: "motherOccupation" }, { header: "Mother Contact", key: "motherContact" },
         { header: "Guardian", key: "guardianName" }, { header: "Guardian Relation", key: "guardianRelation" }, { header: "Guardian Contact", key: "guardianContact" },
         { header: "Emergency Name", key: "emergencyName" }, { header: "Emergency Relation", key: "emergencyRelation" }, { header: "Emergency Contact", key: "emergencyContact" },
-        { header: "How Heard", key: "howHeard" }, { header: "Joined", key: "joinedAt" },
+        { header: "How Heard", key: "howHeard" }, { header: "Remarks", key: "remarks" }, { header: "Joined", key: "joinedAt" },
       ],
       rows: students.map((s) => {
         const paid = s.payments.filter((p) => p.status === "PAID").reduce((a, p) => a + p.amount, 0);
@@ -77,7 +81,7 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
           motherName: s.motherName ?? "", motherOccupation: s.motherOccupation ?? "", motherContact: s.motherContact ?? "",
           guardianName: s.guardianName ?? "", guardianRelation: s.guardianRelation ?? "", guardianContact: s.guardianContact ?? "",
           emergencyName: s.emergencyName ?? "", emergencyRelation: s.emergencyRelation ?? "", emergencyContact: s.emergencyContact ?? "",
-          howHeard: s.howHeard ?? "", joinedAt: day(s.joinedAt),
+          howHeard: s.howHeard ?? "", remarks: s.remarks ?? "", joinedAt: day(s.joinedAt),
         };
       }),
     },
@@ -165,6 +169,25 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
         lastLoginAt: fmt(u.lastLoginAt),
       })),
     },
+    {
+      name: "Batches",
+      columns: [
+        { header: "Name", key: "name" }, { header: "Course", key: "course" }, { header: "Days", key: "days" },
+        { header: "Start", key: "startTime" }, { header: "End", key: "endTime" }, { header: "Active", key: "isActive" },
+      ],
+      rows: batches.map((b) => {
+        let days = "";
+        try { days = (JSON.parse(b.days) as string[]).join(", "); } catch { days = ""; }
+        return { name: b.name, course: b.course?.name ?? "", days, startTime: b.startTime ?? "", endTime: b.endTime ?? "", isActive: b.isActive ? "Yes" : "No" };
+      }),
+    },
+    {
+      name: "Lead Sources",
+      columns: [
+        { header: "Name", key: "name" }, { header: "Leads", key: "leads" }, { header: "Active", key: "isActive" },
+      ],
+      rows: sources.map((s) => ({ name: s.name, leads: s._count.leads, isActive: s.isActive ? "Yes" : "No" })),
+    },
   ];
   return sheets;
 }
@@ -173,31 +196,37 @@ export async function buildFullWorkbook() {
   return buildWorkbook(await gatherAllSheets());
 }
 
-/** Writes a dated full-data Excel file into server/exports (used by the daily scheduler). */
+/**
+ * Writes the full-data Excel to the "ChartWiz Data (Excel)" folder next to the launcher:
+ *  - "ChartWiz Data (Latest).xlsx"  → always the current data (overwritten)
+ *  - dated snapshot per day          → history (last 30 kept)
+ */
 export async function writeDailyExcel(): Promise<string> {
   if (!fs.existsSync(EXPORT_DIR)) fs.mkdirSync(EXPORT_DIR, { recursive: true });
   const wb = await buildFullWorkbook();
-  const file = path.join(EXPORT_DIR, `coaching-crm-data_${dayjs().format("YYYY-MM-DD")}.xlsx`);
-  await wb.xlsx.writeFile(file);
-  logger.info(`Excel snapshot written: ${path.basename(file)}`);
-  return file;
+  const latest = path.join(EXPORT_DIR, LATEST_FILE);
+  const dated = path.join(EXPORT_DIR, `ChartWiz Data ${dayjs().format("YYYY-MM-DD")}.xlsx`);
+  await wb.xlsx.writeFile(latest);
+  await wb.xlsx.writeFile(dated);
+  logger.info(`Excel data written: ${LATEST_FILE}`);
+  return latest;
 }
 
-/** Daily automatic Excel export; keeps the latest 30 snapshots. */
+/** Keeps the current Excel data on disk fresh (hourly) + daily history snapshots. */
 export function startExcelExportScheduler() {
   const run = async () => {
     try {
       await writeDailyExcel();
-      const files = fs
+      const snapshots = fs
         .readdirSync(EXPORT_DIR)
-        .filter((f) => f.endsWith(".xlsx"))
+        .filter((f) => f.startsWith("ChartWiz Data ") && f.endsWith(".xlsx") && f !== LATEST_FILE)
         .sort()
         .reverse();
-      files.slice(30).forEach((f) => fs.unlinkSync(path.join(EXPORT_DIR, f)));
+      snapshots.slice(30).forEach((f) => fs.unlinkSync(path.join(EXPORT_DIR, f)));
     } catch (e) {
-      logger.error("Daily Excel export failed:", e);
+      logger.error("Excel export failed:", e);
     }
   };
-  setTimeout(run, 90_000); // shortly after boot
-  setInterval(run, 24 * 60 * 60 * 1000);
+  setTimeout(run, 30_000); // shortly after boot
+  setInterval(run, 60 * 60 * 1000); // refresh every hour
 }

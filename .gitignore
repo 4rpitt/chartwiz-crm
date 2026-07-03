@@ -29,3 +29,7 @@ server/uploads/
 
 # generated at runtime
 ChartWiz - Staff Link.txt
+
+# generated data exports
+ChartWiz Data (Excel)/
+server/exports/
