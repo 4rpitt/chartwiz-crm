@@ -39,9 +39,13 @@ call npm run build
 if errorlevel 1 goto failed
 
 echo.
-echo [3/3] Creating a desktop shortcut...
+echo [3/3] Creating a desktop shortcut + auto-start (opens instantly)...
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$d=[Environment]::GetFolderPath('Desktop'); $w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut($d+'\ChartWiz CRM.lnk'); $s.TargetPath='%~dp0ChartWiz CRM.vbs'; $s.WorkingDirectory='%~dp0'; $s.IconLocation='%~dp0icon.ico'; $s.Save()" 2>nul
+
+REM Auto-start the engine at Windows login so the app always opens fast.
+powershell -NoProfile -ExecutionPolicy Bypass -Command ^
+  "$w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut([Environment]::GetFolderPath('Startup')+'\ChartWiz Engine.lnk'); $s.TargetPath='wscript.exe'; $s.Arguments='\"%~dp0_autostart.vbs\"'; $s.WorkingDirectory='%~dp0'; $s.WindowStyle=7; $s.Save()" 2>nul
 
 echo.
 echo ============================================================
