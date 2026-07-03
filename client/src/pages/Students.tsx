@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, Download, GraduationCap, Trash2, Plus, Upload } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
-import { DataImportDialog, type ImportField } from "@/components/common/DataImportDialog";
+import type { ImportField } from "@/components/common/DataImportDialog";
+const DataImportDialog = lazy(() => import("@/components/common/DataImportDialog").then((m) => ({ default: m.DataImportDialog })));
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -212,15 +213,19 @@ export default function Students() {
       </Card>
 
       <AddStudentDialog open={addOpen} onOpenChange={setAddOpen} />
-      <DataImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        title="Import Students"
-        noun="students"
-        endpoint="/students/import"
-        fields={STUDENT_IMPORT_FIELDS}
-        invalidate={["students", "payments"]}
-      />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <DataImportDialog
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            title="Import Students"
+            noun="students"
+            endpoint="/students/import"
+            fields={STUDENT_IMPORT_FIELDS}
+            invalidate={["students", "payments"]}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

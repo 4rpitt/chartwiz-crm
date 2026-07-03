@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Download, Search, Filter, Upload, X, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -16,7 +16,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StageBadge, PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
 import { ContactButtons } from "@/components/leads/ContactButtons";
 import { LeadFormDialog } from "@/components/leads/LeadFormDialog";
-import { DataImportDialog, type ImportField } from "@/components/common/DataImportDialog";
+import type { ImportField } from "@/components/common/DataImportDialog";
+const DataImportDialog = lazy(() => import("@/components/common/DataImportDialog").then((m) => ({ default: m.DataImportDialog })));
 
 const LEAD_IMPORT_FIELDS: ImportField[] = [
   { key: "studentName", label: "Student Name", required: true },
@@ -294,15 +295,19 @@ export default function Leads() {
       </Card>
 
       <LeadFormDialog open={addOpen} onOpenChange={setAddOpen} />
-      <DataImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        title="Import Leads"
-        noun="leads"
-        endpoint="/leads/import"
-        fields={LEAD_IMPORT_FIELDS}
-        invalidate={["leads", "dashboard"]}
-      />
+      {importOpen && (
+        <Suspense fallback={null}>
+          <DataImportDialog
+            open={importOpen}
+            onOpenChange={setImportOpen}
+            title="Import Leads"
+            noun="leads"
+            endpoint="/leads/import"
+            fields={LEAD_IMPORT_FIELDS}
+            invalidate={["leads", "dashboard"]}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

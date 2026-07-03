@@ -1,30 +1,33 @@
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/store/auth";
 import { AppShell } from "@/components/layout/AppShell";
+
+// Login loads eagerly (first screen). Everything else is code-split so the initial
+// download is small and the app opens fast; each page loads on first visit.
 import Login from "@/pages/Login";
-import Dashboard from "@/pages/Dashboard";
-import Leads from "@/pages/Leads";
-import Pipeline from "@/pages/Pipeline";
-import LeadProfile from "@/pages/LeadProfile";
-import Admissions from "@/pages/Admissions";
-import Students from "@/pages/Students";
-import StudentProfile from "@/pages/StudentProfile";
-import Courses from "@/pages/Courses";
-import Batches from "@/pages/Batches";
-import Payments from "@/pages/Payments";
-import Tasks from "@/pages/Tasks";
-import FollowUps from "@/pages/FollowUps";
-import Analytics from "@/pages/Analytics";
-import Counselors from "@/pages/Counselors";
-import Campaigns from "@/pages/Campaigns";
-import Reports from "@/pages/Reports";
-import Settings from "@/pages/Settings";
-import ActivityLog from "@/pages/ActivityLog";
-import DeletionRequests from "@/pages/DeletionRequests";
-import NotFound from "@/pages/NotFound";
+const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const Leads = lazy(() => import("@/pages/Leads"));
+const Pipeline = lazy(() => import("@/pages/Pipeline"));
+const LeadProfile = lazy(() => import("@/pages/LeadProfile"));
+const Admissions = lazy(() => import("@/pages/Admissions"));
+const Students = lazy(() => import("@/pages/Students"));
+const StudentProfile = lazy(() => import("@/pages/StudentProfile"));
+const Courses = lazy(() => import("@/pages/Courses"));
+const Batches = lazy(() => import("@/pages/Batches"));
+const Payments = lazy(() => import("@/pages/Payments"));
+const Tasks = lazy(() => import("@/pages/Tasks"));
+const FollowUps = lazy(() => import("@/pages/FollowUps"));
+const Analytics = lazy(() => import("@/pages/Analytics"));
+const Counselors = lazy(() => import("@/pages/Counselors"));
+const Campaigns = lazy(() => import("@/pages/Campaigns"));
+const Reports = lazy(() => import("@/pages/Reports"));
+const Settings = lazy(() => import("@/pages/Settings"));
+const ActivityLog = lazy(() => import("@/pages/ActivityLog"));
+const DeletionRequests = lazy(() => import("@/pages/DeletionRequests"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuth((s) => s.token);
