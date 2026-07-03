@@ -12,7 +12,6 @@ import {
   lastNMonths,
   dayjs,
 } from "../../utils/dates.js";
-import { LEAD_STAGES } from "../../lib/constants.js";
 
 export const dashboardRouter = Router();
 dashboardRouter.use(authenticate);
@@ -122,98 +121,53 @@ dashboardRouter.get(
 
 dashboardRouter.get(
   "/charts",
-  asyncHandler(async (req, res) => {
-    const scope = leadScope(req);
+  asyncHandler(async (_req, res) => {
+    const days = lastNDays(30);
+    const months = lastNMonths(12);
+    const since30 = days[0].start;
+    const since12m = months[0].start;
+
+    // Fetch the raw rows ONCE, then compute all charts in memory (was 60+ queries).
+    const [recentLeads, recentAdmissions, recentPayments, sourceGroup, sources] = await Promise.all([
+      prisma.lead.findMany({ where: { createdAt: { gte: since30 } }, select: { createdAt: true } }),
+      prisma.admission.findMany({ where: { admissionDate: { gte: since12m } }, select: { admissionDate: true } }),
+      prisma.payment.findMany({ where: { status: "PAID", paidAt: { gte: since12m } }, select: { paidAt: true, amount: true } }),
+      prisma.lead.groupBy({ by: ["sourceId"], _count: { _all: true } }),
+      prisma.leadSource.findMany({ select: { id: true, name: true, color: true } }),
+    ]);
 
     // Lead trend (last 30 days)
-    const days = lastNDays(30);
-    const leadTrend = await Promise.all(
-      days.map(async (d) => ({
-        label: d.label,
-        leads: await prisma.lead.count({ where: { ...scope, createdAt: { gte: d.start, lte: d.end } } }),
-      }))
-    );
+    const leadByDay = new Map<string, number>();
+    for (const l of recentLeads) {
+      const k = dayjs(l.createdAt).format("YYYY-MM-DD");
+      leadByDay.set(k, (leadByDay.get(k) ?? 0) + 1);
+    }
+    const leadTrend = days.map((d) => ({ label: d.label, leads: leadByDay.get(d.key) ?? 0 }));
 
-    // Admissions & revenue trend (last 12 months)
-    const months = lastNMonths(12);
-    const admissionsTrend = await Promise.all(
-      months.map(async (m) => {
-        const [admissions, rev] = await Promise.all([
-          prisma.admission.count({ where: { admissionDate: { gte: m.start, lte: m.end } } }),
-          prisma.payment.aggregate({ _sum: { amount: true }, where: { status: "PAID", paidAt: { gte: m.start, lte: m.end } } }),
-        ]);
-        return { label: m.label, admissions, revenue: rev._sum.amount ?? 0 };
-      })
-    );
+    // Admissions + revenue trend (last 12 months)
+    const admByMonth = new Map<string, number>();
+    for (const a of recentAdmissions) {
+      const k = dayjs(a.admissionDate).format("YYYY-MM");
+      admByMonth.set(k, (admByMonth.get(k) ?? 0) + 1);
+    }
+    const revByMonth = new Map<string, number>();
+    for (const p of recentPayments) {
+      const k = dayjs(p.paidAt!).format("YYYY-MM");
+      revByMonth.set(k, (revByMonth.get(k) ?? 0) + p.amount);
+    }
+    const admissionsTrend = months.map((m) => ({ label: m.label, admissions: admByMonth.get(m.key) ?? 0, revenue: revByMonth.get(m.key) ?? 0 }));
 
-    // Lead funnel
-    const funnel = await Promise.all(
-      LEAD_STAGES.map(async (stage) => ({
-        stage,
-        count: await prisma.lead.count({ where: { ...scope, stage } }),
-      }))
-    );
-
-    // Source distribution
-    const sourceGroup = await prisma.lead.groupBy({
-      by: ["sourceId"],
-      where: scope,
-      _count: { _all: true },
-    });
-    const sources = await prisma.leadSource.findMany();
+    // Source distribution (donut)
     const sourceDistribution = sourceGroup.map((g) => {
       const src = sources.find((s) => s.id === g.sourceId);
       return { name: src?.name ?? "Unknown", color: src?.color ?? "#94a3b8", value: g._count._all };
     });
 
-    // Course popularity (by leads)
-    const courseGroup = await prisma.lead.groupBy({ by: ["courseId"], where: scope, _count: { _all: true } });
-    const courses = await prisma.course.findMany();
-    const coursePopularity = courseGroup
-      .filter((g) => g.courseId)
-      .map((g) => {
-        const c = courses.find((x) => x.id === g.courseId);
-        return { name: c?.name ?? "Unknown", color: c?.color ?? "#94a3b8", value: g._count._all };
-      });
-
-    // Campaign performance (admissions/revenue per campaign)
-    const campaigns = await prisma.campaign.findMany({ take: 8, orderBy: { createdAt: "desc" } });
-    const campaignPerformance = await Promise.all(
-      campaigns.map(async (c) => {
-        const leads = await prisma.lead.findMany({
-          where: { campaignId: c.id },
-          select: { admission: { select: { netFee: true } } },
-        });
-        return {
-          name: c.name,
-          leads: leads.length,
-          admissions: leads.filter((l) => l.admission).length,
-          revenue: leads.reduce((s, l) => s + (l.admission?.netFee ?? 0), 0),
-        };
-      })
-    );
-
-    // Counselor performance
-    const counselors = await prisma.user.findMany({ where: { role: { in: ["COUNSELOR", "ADMIN"] }, isActive: true } });
-    const counselorPerformance = await Promise.all(
-      counselors.map(async (u) => {
-        const [assigned, converted] = await Promise.all([
-          prisma.lead.count({ where: { assignedToId: u.id } }),
-          prisma.lead.count({ where: { assignedToId: u.id, status: "CONVERTED" } }),
-        ]);
-        return { name: u.name, assigned, converted, conversion: assigned ? Number(((converted / assigned) * 100).toFixed(1)) : 0 };
-      })
-    );
-
     res.json({
       leadTrend,
       admissionsTrend,
       revenueTrend: admissionsTrend.map((m) => ({ label: m.label, revenue: m.revenue })),
-      funnel,
       sourceDistribution,
-      coursePopularity,
-      campaignPerformance,
-      counselorPerformance,
     });
   })
 );
