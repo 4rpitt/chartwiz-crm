@@ -33,3 +33,7 @@ ChartWiz - Staff Link.txt
 # generated data exports
 ChartWiz Data (Excel)/
 server/exports/
+
+# runtime
+.launch.lock
+update-log.txt

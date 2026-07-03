@@ -64,7 +64,7 @@ async function bootstrap() {
     logger.info(`ChartWiz CRM ready → ${url}`);
     if (staffUrl) logger.info(`Staff on the same network → ${staffUrl}`);
     writeStaffLink(staffUrl);
-    if (env.OPEN_BROWSER) setTimeout(() => openBrowser(url), 800);
+    if (env.OPEN_BROWSER) setTimeout(() => openBrowser(url), 400);
   });
 
   // If the app is already running, just open the browser to the existing instance.

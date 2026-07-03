@@ -4,11 +4,23 @@
 '  After that: starts silently and opens the app window.
 ' ============================================================
 Option Explicit
-Dim fso, sh, root, ready
+Dim fso, sh, root, ready, lockFile
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh  = CreateObject("WScript.Shell")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 sh.CurrentDirectory = root
+
+' --- Ignore rapid repeated clicks (prevents 3-4 windows opening at once) ---
+lockFile = root & "\.launch.lock"
+If fso.FileExists(lockFile) Then
+    If DateDiff("s", fso.GetFile(lockFile).DateLastModified, Now) < 25 Then WScript.Quit
+End If
+On Error Resume Next
+Dim ts
+Set ts = fso.CreateTextFile(lockFile, True)
+ts.WriteLine Now
+ts.Close
+On Error GoTo 0
 
 ready = fso.FolderExists(root & "\node_modules") _
     And fso.FileExists(root & "\server\dist\server.js") _
