@@ -72,7 +72,9 @@ async function bootstrap() {
     if (err.code === "EADDRINUSE") {
       logger.info(`Already running on ${url} — opening browser.`);
       if (env.OPEN_BROWSER) openBrowser(url);
-      process.exit(0);
+      // Give the (detached) browser a moment to launch before we exit.
+      setTimeout(() => process.exit(0), 1200);
+      return;
     }
     logger.error("Server error:", err);
     process.exit(1);

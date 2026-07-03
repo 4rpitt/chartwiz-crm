@@ -8,9 +8,13 @@ echo    Your data is safe. A backup is taken first.
 echo ============================================================
 echo.
 
+REM --- Stop the running app so files can be rebuilt and the port is free ---
+echo [1/5] Stopping ChartWiz if it is running...
+taskkill /F /IM node.exe >nul 2>nul
+
 REM --- Safety backup of the database before anything changes ---
 if exist "server\prisma\dev.db" (
-  echo [1/5] Backing up your data...
+  echo       Backing up your data...
   if not exist "server\backups" mkdir "server\backups"
   powershell -NoProfile -Command "Copy-Item 'server\prisma\dev.db' ('server\backups\pre-update-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.db')" 2>nul
 )
