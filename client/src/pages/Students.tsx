@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Download, GraduationCap, Trash2, Plus } from "lucide-react";
+import { Search, Download, GraduationCap, Trash2, Plus, Upload } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { DataImportDialog, type ImportField } from "@/components/common/DataImportDialog";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,31 @@ import { currency, fmtDate } from "@/lib/format";
 import { useAuth } from "@/store/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+
+const STUDENT_IMPORT_FIELDS: ImportField[] = [
+  { key: "name", label: "Full Name", required: true },
+  { key: "phone", label: "Phone No" },
+  { key: "altPhone", label: "Alternate Phone" },
+  { key: "email", label: "Email" },
+  { key: "parentName", label: "Parent / Guardian" },
+  { key: "course", label: "Course", resolve: "course" },
+  { key: "batch", label: "Batch" },
+  { key: "className", label: "Class" },
+  { key: "school", label: "School" },
+  { key: "city", label: "City" },
+  { key: "state", label: "State" },
+  { key: "address", label: "Address" },
+  { key: "postalCode", label: "Postal Code" },
+  { key: "aadhaarNo", label: "Aadhaar No" },
+  { key: "gender", label: "Gender" },
+  { key: "dateOfBirth", label: "Date of Birth" },
+  { key: "fatherName", label: "Father's Name" },
+  { key: "fatherContact", label: "Father's Contact" },
+  { key: "motherName", label: "Mother's Name" },
+  { key: "motherContact", label: "Mother's Contact" },
+  { key: "emergencyContact", label: "Emergency Contact" },
+  { key: "remarks", label: "Remarks" },
+];
 
 export default function Students() {
   const navigate = useNavigate();
@@ -57,6 +83,7 @@ export default function Students() {
   const isAdmin = user?.role === "ADMIN";
   const pageIds = (data?.data ?? []).map((s) => s.id);
   const [addOpen, setAddOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const bulkRemove = async () => {
     if (!isAdmin) {
@@ -92,6 +119,7 @@ export default function Students() {
                 <SelectItem value="pdf">PDF</SelectItem>
               </SelectContent>
             </Select>
+            <Button variant="outline" onClick={() => setImportOpen(true)}><Upload className="h-4 w-4" /> Import</Button>
             <Button onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" /> Add Student</Button>
           </>
         }
@@ -186,6 +214,15 @@ export default function Students() {
       </Card>
 
       <AddStudentDialog open={addOpen} onOpenChange={setAddOpen} />
+      <DataImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Students"
+        noun="students"
+        endpoint="/students/import"
+        fields={STUDENT_IMPORT_FIELDS}
+        invalidate={["students", "payments"]}
+      />
     </div>
   );
 }

@@ -16,7 +16,24 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { StageBadge, PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
 import { ContactButtons } from "@/components/leads/ContactButtons";
 import { LeadFormDialog } from "@/components/leads/LeadFormDialog";
-import { ImportDialog } from "@/components/leads/ImportDialog";
+import { DataImportDialog, type ImportField } from "@/components/common/DataImportDialog";
+
+const LEAD_IMPORT_FIELDS: ImportField[] = [
+  { key: "studentName", label: "Student Name", required: true },
+  { key: "phone", label: "Phone No", required: true },
+  { key: "emergencyContact", label: "Emergency Contact" },
+  { key: "email", label: "Email" },
+  { key: "parentName", label: "Parent Name" },
+  { key: "className", label: "Class" },
+  { key: "school", label: "School" },
+  { key: "board", label: "Board" },
+  { key: "qualification", label: "Educational Qualification" },
+  { key: "city", label: "City" },
+  { key: "state", label: "State" },
+  { key: "course", label: "Course Interested", resolve: "course" },
+  { key: "source", label: "Lead Source", resolve: "source" },
+  { key: "remarks", label: "Remarks" },
+];
 import { useLeads, useDeleteLead, type LeadFilters } from "@/hooks/useLeads";
 import { useCourses, useSources, useCounselors, useCampaigns } from "@/hooks/useMeta";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -277,7 +294,15 @@ export default function Leads() {
       </Card>
 
       <LeadFormDialog open={addOpen} onOpenChange={setAddOpen} />
-      <ImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <DataImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Leads"
+        noun="leads"
+        endpoint="/leads/import"
+        fields={LEAD_IMPORT_FIELDS}
+        invalidate={["leads", "dashboard"]}
+      />
     </div>
   );
 }

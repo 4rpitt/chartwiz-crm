@@ -164,6 +164,75 @@ studentsRouter.post(
   })
 );
 
+// Bulk import old students from a spreadsheet. Only name is required; unknown
+// fields are ignored (empty), extra columns arrive already folded into `remarks`.
+const importStudentSchema = z.object({
+  name: z.string().min(1),
+  phone: z.string().optional().nullable(),
+  altPhone: z.string().optional().nullable(),
+  email: z.string().optional().nullable(),
+  parentName: z.string().optional().nullable(),
+  className: z.string().optional().nullable(),
+  school: z.string().optional().nullable(),
+  city: z.string().optional().nullable(),
+  state: z.string().optional().nullable(),
+  address: z.string().optional().nullable(),
+  postalCode: z.string().optional().nullable(),
+  aadhaarNo: z.string().optional().nullable(),
+  gender: z.string().optional().nullable(),
+  nationality: z.string().optional().nullable(),
+  dateOfBirth: z.string().optional().nullable(),
+  courseId: z.string().optional().nullable(),
+  batch: z.string().optional().nullable(),
+  preferredProgram: z.string().optional().nullable(),
+  fatherName: z.string().optional().nullable(),
+  fatherContact: z.string().optional().nullable(),
+  motherName: z.string().optional().nullable(),
+  motherContact: z.string().optional().nullable(),
+  guardianName: z.string().optional().nullable(),
+  guardianContact: z.string().optional().nullable(),
+  emergencyName: z.string().optional().nullable(),
+  emergencyContact: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
+});
+
+studentsRouter.post(
+  "/import",
+  requireRole("ADMIN", "RECEPTION", "COUNSELOR"),
+  validate({ body: z.object({ rows: z.array(importStudentSchema), skipDuplicates: z.boolean().default(false) }) }),
+  asyncHandler(async (req, res) => {
+    const { rows, skipDuplicates } = req.body as { rows: Array<z.infer<typeof importStudentSchema>>; skipDuplicates: boolean };
+    let imported = 0;
+    let skipped = 0;
+    const errors: Array<{ row: number; reason: string }> = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      try {
+        const phone = (r.phone ?? "").trim();
+        if (skipDuplicates && phone) {
+          const dup = await prisma.student.findFirst({ where: { phone } });
+          if (dup) { skipped++; continue; }
+        }
+        const data: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(r)) {
+          if (k === "dateOfBirth") data.dateOfBirth = v ? new Date(String(v)) : null;
+          else data[k] = v === "" ? null : v;
+        }
+        data.phone = phone || "—";
+        data.rollNo = await nextRollNo();
+        data.status = "ACTIVE";
+        await prisma.student.create({ data: data as never });
+        imported++;
+      } catch (e) {
+        errors.push({ row: i + 1, reason: e instanceof Error ? e.message : "Unknown error" });
+      }
+    }
+    await logAudit({ user: req.user!, action: "CREATE", entity: "Student", label: `Imported ${imported} students`, meta: { imported, skipped } });
+    res.json({ imported, skipped, errors, total: rows.length });
+  })
+);
+
 studentsRouter.get(
   "/:id",
   validate({ params: zId }),

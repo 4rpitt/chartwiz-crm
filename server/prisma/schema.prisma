@@ -474,6 +474,7 @@ model Student {
 
   // ── Additional ─────────────────────────────────────────────────────────
   howHeard      String?   // how they heard about the institute
+  remarks       String?   // free notes / extra data from imports
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
