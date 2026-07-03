@@ -30,7 +30,7 @@ if errorlevel 1 (
   echo.
   echo [!] Could not download updates. Make sure Git is installed
   echo     and this folder was set up with "git clone".
-  pause
+  if not "%~1"=="silent" pause
   exit /b 1
 )
 
@@ -55,8 +55,8 @@ exit /b 0
 
 :failed
 echo.
-echo [X] Update did not finish. Take a screenshot of this window
-echo     and send it. Your data is safe (backup in server\backups).
+echo [X] Update did not finish. Your data is safe (backup in server\backups).
+echo     See update-log.txt for details.
 echo.
-pause
+if not "%~1"=="silent" pause
 exit /b 1

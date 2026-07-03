@@ -87,22 +87,24 @@ async function ensureCourses() {
   }
 }
 
-async function ensureUsers() {
-  const adminEmail = env.SEED_ADMIN_EMAIL;
-  const adminExists = await prisma.user.findUnique({ where: { email: adminEmail } });
-  if (!adminExists) {
-    await prisma.user.create({
-      data: {
-        name: env.SEED_ADMIN_NAME,
-        email: adminEmail,
-        passwordHash: await hashPassword(env.SEED_ADMIN_PASSWORD),
-        role: "ADMIN",
-        avatarColor: "#6366f1",
-      },
-    });
-    console.log(`  → admin created: ${adminEmail} / ${env.SEED_ADMIN_PASSWORD}`);
-  }
+/** Creates the default admin ONLY if no admin exists yet (never duplicates). */
+async function ensureDefaultAdmin() {
+  const adminCount = await prisma.user.count({ where: { role: "ADMIN" } });
+  if (adminCount > 0) return;
+  await prisma.user.create({
+    data: {
+      name: env.SEED_ADMIN_NAME,
+      email: env.SEED_ADMIN_EMAIL,
+      passwordHash: await hashPassword(env.SEED_ADMIN_PASSWORD),
+      role: "ADMIN",
+      avatarColor: "#6366f1",
+    },
+  });
+  console.log(`  → admin created: ${env.SEED_ADMIN_EMAIL} / ${env.SEED_ADMIN_PASSWORD}`);
+}
 
+/** Demo counselors — only on a truly fresh install (guarded by the seed flag in main). */
+async function seedDemoCounselors() {
   const counselors = [
     { name: "Priya Sharma", email: "priya@institute.com", role: "COUNSELOR", avatarColor: "#ec4899" },
     { name: "Rahul Verma", email: "rahul@institute.com", role: "COUNSELOR", avatarColor: "#14b8a6" },
@@ -112,9 +114,7 @@ async function ensureUsers() {
   for (const c of counselors) {
     const exists = await prisma.user.findUnique({ where: { email: c.email } });
     if (!exists) {
-      await prisma.user.create({
-        data: { ...c, passwordHash: await hashPassword("password123") },
-      });
+      await prisma.user.create({ data: { ...c, passwordHash: await hashPassword("password123") } });
     }
   }
 }
@@ -322,11 +322,32 @@ async function seedSampleData() {
 async function main() {
   console.log("Seeding database…");
   await enableWal();
+  // Always safe: adds any missing settings keys + guarantees an admin exists for login.
   await ensureSettings();
-  await ensureSources();
-  await ensureCourses();
-  await ensureUsers();
-  await seedSampleData();
+  await ensureDefaultAdmin();
+
+  // Default reference data + demo data are seeded ONCE, on a fresh database only.
+  // After that a "seededDefaults" flag prevents re-adding anything on updates — so
+  // records you delete never come back.
+  const flag = await prisma.setting.findUnique({ where: { key: "seededDefaults" } });
+  if (!flag) {
+    const fresh = (await prisma.course.count()) === 0 && (await prisma.lead.count()) === 0;
+    if (fresh) {
+      await ensureSources();
+      await ensureCourses();
+      await seedDemoCounselors();
+      await seedSampleData();
+    } else {
+      console.log("  → existing data found — skipping default/demo seeding");
+    }
+    await prisma.setting.upsert({
+      where: { key: "seededDefaults" },
+      update: { value: "true" },
+      create: { key: "seededDefaults", value: "true" },
+    });
+  } else {
+    console.log("  → already initialized — skipping seeding (your data is preserved)");
+  }
   console.log("Seed complete.");
 }
 

@@ -4,7 +4,6 @@ import { ArrowLeft, Plus, Wallet, GraduationCap, ExternalLink, ClipboardList } f
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { StatusBadge } from "@/components/common/StageBadge";
@@ -42,7 +41,6 @@ export default function StudentProfile() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold">{s.name}</h1>
-                <Badge variant="outline">{s.rollNo}</Badge>
                 <StatusBadge status={s.status} />
               </div>
               <p className="mt-0.5 text-sm text-muted-foreground">{s.phone} {s.city ? `• ${s.city}` : ""} {s.course ? `• ${s.course.name}` : ""}</p>

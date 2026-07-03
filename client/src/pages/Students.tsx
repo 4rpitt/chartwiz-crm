@@ -158,7 +158,6 @@ export default function Students() {
                 <Checkbox checked={sel.allSelected(pageIds)} onCheckedChange={() => sel.toggleAll(pageIds)} aria-label="Select all" />
               </TableHead>
               <TableHead>Student</TableHead>
-              <TableHead>Roll No</TableHead>
               <TableHead>Course</TableHead>
               <TableHead>Batch</TableHead>
               <TableHead>Fees</TableHead>
@@ -169,7 +168,7 @@ export default function Students() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading && Array.from({ length: 6 }).map((_, i) => <TableRow key={i}><TableCell colSpan={10}><Skeleton className="h-8 w-full" /></TableCell></TableRow>)}
+            {isLoading && Array.from({ length: 6 }).map((_, i) => <TableRow key={i}><TableCell colSpan={9}><Skeleton className="h-8 w-full" /></TableCell></TableRow>)}
             {data?.data.map((s) => (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => navigate(`/students/${s.id}`)} data-state={sel.isSelected(s.id) ? "selected" : undefined}>
                 <TableCell onClick={(e) => e.stopPropagation()}>
@@ -184,7 +183,6 @@ export default function Students() {
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="font-mono text-xs">{s.rollNo}</TableCell>
                 <TableCell>{s.course?.name ?? "—"}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">{s.batch ?? "—"}</TableCell>
                 <TableCell className="text-sm">{currency(s.fees?.paid ?? 0)} / {currency(s.fees?.netFee ?? 0)}</TableCell>

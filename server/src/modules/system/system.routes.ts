@@ -14,12 +14,14 @@ const ROOT = path.resolve(__dirname, "../../../.."); // repo root (dev & dist)
 export const systemRouter = Router();
 systemRouter.use(authenticate);
 
+const RUNNER_VBS = path.join(ROOT, "_update-runner.vbs");
+const UPDATE_BAT = path.join(ROOT, "Update ChartWiz CRM.bat");
+
 /** Whether one-click update is available on this deployment. */
 systemRouter.get(
   "/update-status",
   asyncHandler(async (_req, res) => {
-    const bat = path.join(ROOT, "Update ChartWiz CRM.bat");
-    res.json({ supported: process.platform === "win32" && fs.existsSync(bat) });
+    res.json({ supported: process.platform === "win32" && fs.existsSync(UPDATE_BAT) });
   })
 );
 
@@ -34,17 +36,21 @@ systemRouter.post(
     if (process.platform !== "win32") {
       return res.status(400).json({ error: { code: "UNSUPPORTED", message: "Auto-update runs on the Windows app only." } });
     }
-    const bat = path.join(ROOT, "Update ChartWiz CRM.bat");
-    if (!fs.existsSync(bat)) {
+    if (!fs.existsSync(UPDATE_BAT)) {
       return res.status(400).json({ error: { code: "NOT_FOUND", message: "Update file not found. Reinstall via git clone." } });
     }
     // Respond first, then launch the updater (which will stop this server).
     res.json({ started: true });
     setTimeout(() => {
       try {
-        // Launch with a clean, non-production env so npm installs the dev build tools.
+        // Clean, non-production env so npm installs the dev build tools (tsc/vite).
         const env = { ...process.env, NODE_ENV: "", npm_config_production: "false", npm_config_omit: "" };
-        spawn("cmd", ["/c", "start", "", bat], { cwd: ROOT, detached: true, stdio: "ignore", env }).unref();
+        if (fs.existsSync(RUNNER_VBS)) {
+          // Hidden background update (no console window) — feels like a normal app.
+          spawn("wscript.exe", [RUNNER_VBS], { cwd: ROOT, detached: true, stdio: "ignore", env }).unref();
+        } else {
+          spawn("cmd", ["/c", "start", "", UPDATE_BAT], { cwd: ROOT, detached: true, stdio: "ignore", env }).unref();
+        }
       } catch (e) {
         logger.error("Failed to launch updater:", e);
       }
