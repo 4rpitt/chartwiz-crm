@@ -223,6 +223,14 @@ export interface StudentDue {
   reminderAt: string | null;
 }
 
+export function useConfig() {
+  return useQuery({
+    queryKey: ["config"],
+    queryFn: async () => (await api.get<{ authDisabled: boolean; shareUrl: string | null }>("/config")).data,
+    staleTime: Infinity,
+  });
+}
+
 // ── Batches ──────────────────────────────────────────────────────────────────
 export interface Batch {
   id: string;

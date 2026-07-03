@@ -8,6 +8,7 @@ import compression from "compression";
 import cookieParser from "cookie-parser";
 import morgan from "morgan";
 import { env } from "./config/env.js";
+import { getLanUrl } from "./utils/network.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { errorHandler } from "./middleware/error.js";
 import { router } from "./routes.js";
@@ -38,8 +39,8 @@ export function createApp() {
   if (!env.isProd) app.use(morgan("dev"));
 
   app.get("/health", (_req, res) => res.json({ ok: true, ts: Date.now() }));
-  // Public config — lets the UI know it can skip the login screen.
-  app.get("/api/config", (_req, res) => res.json({ authDisabled: env.AUTH_DISABLED }));
+  // Public config — lets the UI know it can skip the login screen + the LAN share link.
+  app.get("/api/config", (_req, res) => res.json({ authDisabled: env.AUTH_DISABLED, shareUrl: getLanUrl(env.PORT) }));
 
   app.use("/api", apiLimiter, router);
 

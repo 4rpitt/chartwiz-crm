@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Headset, Pencil, Trash2 } from "lucide-react";
+import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,9 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { BulkBar } from "@/components/common/BulkBar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useCounselors } from "@/hooks/useMeta";
+import { useConfig } from "@/hooks/useData";
 import { useSelection } from "@/hooks/useSelection";
 import { api, errMessage } from "@/lib/api";
 import { confirmTwice } from "@/lib/confirm";
@@ -60,14 +61,22 @@ export default function Counselors() {
     }
   };
 
+  const [shareOpen, setShareOpen] = useState(false);
+
   return (
     <div>
       <PageHeader
         title="Counselors & Staff"
         subtitle="Manage your team and track performance"
-        actions={<Button onClick={() => { setEditing(null); setOpen(true); }}><Plus className="h-4 w-4" /> Add User</Button>}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" /> Share Link</Button>
+            <Button onClick={() => { setEditing(null); setOpen(true); }}><Plus className="h-4 w-4" /> Add User</Button>
+          </>
+        }
       />
       <BulkBar count={sel.count} noun="users" busy={bulkBusy} onDelete={bulkRemove} onClear={sel.clear} />
+      <ShareDialog open={shareOpen} onOpenChange={setShareOpen} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {users?.map((u) => (
           <Card key={u.id} className={cn(!u.isActive && "opacity-60", sel.isSelected(u.id) && "ring-2 ring-primary")}>
@@ -164,6 +173,54 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={submit}>{user ? "Save" : "Create"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { data: config } = useConfig();
+  const [copied, setCopied] = useState(false);
+  const url = config?.shareUrl ?? "";
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      toast.success("Link copied");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Couldn't copy — select and copy manually");
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><Share2 className="h-5 w-5" /></div>
+          <DialogTitle>Share ChartWiz with your team</DialogTitle>
+          <DialogDescription>Staff on the same office Wi-Fi can open this link and sign in with the ID &amp; password you created for them.</DialogDescription>
+        </DialogHeader>
+
+        {url ? (
+          <>
+            <div className="flex items-center gap-2">
+              <Input readOnly value={url} onFocus={(e) => e.target.select()} className="font-mono text-sm" />
+              <Button onClick={copy} className="shrink-0">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}</Button>
+            </div>
+            <div className="mt-2 space-y-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5"><Wifi className="h-3.5 w-3.5" /> This computer must be ON and running ChartWiz, on the same Wi-Fi/network.</p>
+              <p>Tip: on a staff device, open the link in Edge/Chrome → menu → Apps → "Install this site as an app" for a ChartWiz icon.</p>
+            </div>
+          </>
+        ) : (
+          <p className="rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">Couldn't detect a network address. Connect this PC to Wi-Fi/LAN and try again.</p>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
