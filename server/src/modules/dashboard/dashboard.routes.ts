@@ -74,7 +74,18 @@ dashboardRouter.get(
     });
 
     const totalRevenue = revenueAgg._sum.amount ?? 0;
-    const pendingRevenue = pendingAgg._sum.amount ?? 0;
+    // Pending computed like the Payments page: per student, net fee − collected
+    // (so the Dashboard and Payments always agree). pendingAgg kept for compatibility.
+    void pendingAgg;
+    const feeStudents = await prisma.student.findMany({
+      select: { admission: { select: { netFee: true } }, payments: { select: { amount: true, status: true } } },
+    });
+    let pendingRevenue = 0;
+    for (const s of feeStudents) {
+      const net = s.admission?.netFee ?? 0;
+      const paid = s.payments.filter((p) => p.status === "PAID").reduce((a, p) => a + p.amount, 0);
+      pendingRevenue += Math.max(0, net - paid);
+    }
     const conversionRate = totalLeads > 0 ? (convertedLeads / totalLeads) * 100 : 0;
 
     // Best campaign & counselor (by admissions/revenue)

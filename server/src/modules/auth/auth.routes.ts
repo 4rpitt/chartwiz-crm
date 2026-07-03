@@ -14,6 +14,7 @@ authRouter.get("/me", authenticate, asyncHandler(ctrl.me));
 authRouter.post(
   "/change-password",
   authenticate,
+  requireRole("ADMIN"),
   validate({ body: changePasswordSchema }),
   asyncHandler(ctrl.changePassword)
 );

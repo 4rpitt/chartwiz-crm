@@ -29,13 +29,13 @@ export default function Settings() {
           <TabsTrigger value="institute"><Building2 /> Institute</TabsTrigger>
           {isAdmin && <TabsTrigger value="sources"><Tags /> Lead Sources</TabsTrigger>}
           {isAdmin && <TabsTrigger value="database"><Database /> Database & Backup</TabsTrigger>}
-          {!authDisabled && <TabsTrigger value="security"><KeyRound /> Security</TabsTrigger>}
+          {!authDisabled && isAdmin && <TabsTrigger value="security"><KeyRound /> Security</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="institute"><InstituteSettings readOnly={!isAdmin} /></TabsContent>
         {isAdmin && <TabsContent value="sources"><SourcesSettings /></TabsContent>}
         {isAdmin && <TabsContent value="database"><DatabaseSettings /></TabsContent>}
-        {!authDisabled && <TabsContent value="security"><SecuritySettings /></TabsContent>}
+        {!authDisabled && isAdmin && <TabsContent value="security"><SecuritySettings /></TabsContent>}
       </Tabs>
     </div>
   );

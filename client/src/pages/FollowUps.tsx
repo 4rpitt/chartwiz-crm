@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 export default function FollowUps() {
   const [tab, setTab] = useState("today");
-  const params = tab === "all" ? { pageSize: 100 } : tab === "overdue" ? { filter: "overdue", pageSize: 100 } : tab === "today" ? { filter: "today", pageSize: 100 } : { status: "PENDING", pageSize: 100 };
+  const params = tab === "all" ? { pageSize: 100 } : tab === "overdue" ? { filter: "overdue", pageSize: 100 } : tab === "today" ? { filter: "today", pageSize: 100 } : { filter: "upcoming", pageSize: 100 };
   const { data, isLoading } = useFollowUps(params);
   const { update } = useFollowUpMutations();
   const items = data?.data ?? [];

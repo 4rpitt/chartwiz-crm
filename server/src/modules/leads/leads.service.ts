@@ -18,9 +18,8 @@ const leadInclude = {
   tags: { include: { tag: true } },
 } satisfies Prisma.LeadInclude;
 
-function scopeWhere(user: JwtPayload): Prisma.LeadWhereInput {
-  // Counselors only see their own leads; admin & reception see all.
-  if (user.role === "COUNSELOR") return { assignedToId: user.sub };
+function scopeWhere(_user: JwtPayload): Prisma.LeadWhereInput {
+  // Everyone (staff & admin) sees all leads.
   return {};
 }
 
@@ -91,7 +90,6 @@ export async function getLead(user: JwtPayload, id: string) {
     },
   });
   if (!lead) throw NotFound("Lead not found");
-  if (user.role === "COUNSELOR" && lead.assignedToId !== user.sub) throw NotFound("Lead not found");
   return serializeLead(lead);
 }
 
@@ -129,7 +127,6 @@ export async function createLead(user: JwtPayload, input: Record<string, unknown
 export async function updateLead(user: JwtPayload, id: string, input: Record<string, unknown>) {
   const existing = await prisma.lead.findUnique({ where: { id } });
   if (!existing) throw NotFound("Lead not found");
-  if (user.role === "COUNSELOR" && existing.assignedToId !== user.sub) throw NotFound("Lead not found");
 
   const { tags, ...data } = input as { tags?: string[] } & Record<string, unknown>;
 
@@ -183,7 +180,6 @@ export async function updateLead(user: JwtPayload, id: string, input: Record<str
 export async function changeStage(user: JwtPayload, id: string, stage: string) {
   const existing = await prisma.lead.findUnique({ where: { id } });
   if (!existing) throw NotFound("Lead not found");
-  if (user.role === "COUNSELOR" && existing.assignedToId !== user.sub) throw NotFound("Lead not found");
 
   const impliedStatus = STAGE_TO_STATUS[stage] ?? (existing.status === "LOST" || existing.status === "CONVERTED" ? "ACTIVE" : existing.status);
 

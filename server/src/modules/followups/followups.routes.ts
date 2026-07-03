@@ -35,8 +35,9 @@ const include = {
   user: { select: { id: true, name: true, avatarColor: true } },
 };
 
-function scope(req: { user?: { role: string; sub: string } }) {
-  return req.user!.role === "COUNSELOR" ? { userId: req.user!.sub } : {};
+function scope(_req: { user?: { role: string; sub: string } }) {
+  // Everyone (staff & admin) sees all follow-ups.
+  return {};
 }
 
 followupsRouter.get(
@@ -49,6 +50,11 @@ followupsRouter.get(
     if (req.query.filter === "today") where.scheduledAt = { gte: startOfToday(), lte: endOfToday() };
     if (req.query.filter === "overdue") {
       where.scheduledAt = { lt: startOfToday() };
+      where.status = "PENDING";
+    }
+    // Upcoming = pending follow-ups strictly AFTER today (so today's don't also appear here).
+    if (req.query.filter === "upcoming") {
+      where.scheduledAt = { gt: endOfToday() };
       where.status = "PENDING";
     }
     const [rows, total] = await Promise.all([

@@ -14,9 +14,9 @@ notificationsRouter.use(authenticate);
 notificationsRouter.get(
   "/",
   asyncHandler(async (req, res) => {
-    const isCounselor = req.user!.role === "COUNSELOR";
-    const leadScope = isCounselor ? { assignedToId: req.user!.sub } : {};
-    const fuScope = isCounselor ? { userId: req.user!.sub } : {};
+    // Everyone (staff & admin) sees all reminders.
+    const leadScope = {};
+    const fuScope = {};
 
     const [todayFu, overdueFu, newLeads, pendingPayments, upcomingAdmissions] = await Promise.all([
       prisma.followUp.findMany({

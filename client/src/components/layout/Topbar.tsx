@@ -62,11 +62,13 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
           <DropdownMenuItem onClick={() => navigate("/settings")}>
             <UserCircle2 /> Settings
           </DropdownMenuItem>
+          {!authDisabled && user?.role === "ADMIN" && (
+            <DropdownMenuItem onClick={() => navigate("/settings?tab=security")}>
+              <KeyRound /> Change Password
+            </DropdownMenuItem>
+          )}
           {!authDisabled && (
             <>
-              <DropdownMenuItem onClick={() => navigate("/settings?tab=security")}>
-                <KeyRound /> Change Password
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-destructive focus:text-destructive"

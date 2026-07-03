@@ -41,8 +41,6 @@ tasksRouter.get(
     if (req.query.assigneeId) where.assigneeId = String(req.query.assigneeId);
     if (req.query.leadId) where.leadId = String(req.query.leadId);
     if (req.query.mine === "true") where.assigneeId = req.user!.sub;
-    // Counselors see only their own tasks
-    if (req.user!.role === "COUNSELOR") where.assigneeId = req.user!.sub;
 
     const [rows, total] = await Promise.all([
       prisma.task.findMany({ where, include, orderBy: { createdAt: "desc" }, skip: page.skip, take: page.take }),
