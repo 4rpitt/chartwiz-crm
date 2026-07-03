@@ -16,7 +16,6 @@ export default defineConfig({
         manualChunks: {
           "react-vendor": ["react", "react-dom", "react-router-dom"],
           query: ["@tanstack/react-query", "@tanstack/react-table"],
-          charts: ["recharts"],
           xlsx: ["xlsx"],
           dnd: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
           motion: ["framer-motion"],

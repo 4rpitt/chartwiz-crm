@@ -2,10 +2,10 @@ import { Target, IndianRupee, Timer, Repeat, TrendingUp, Trophy, BookOpen, Heads
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { MultiBar, LineSeries, BarSeries } from "@/components/charts/Charts";
 import { useAnalytics } from "@/hooks/useData";
-import { compactCurrency } from "@/lib/format";
+import { compactCurrency, currency } from "@/lib/format";
 
 interface AnalyticsData {
   summary: {
@@ -61,35 +61,55 @@ export default function Analytics() {
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Revenue Per Month">
-          <LineSeries data={data.monthly} dataKey="revenue" />
-        </ChartCard>
-        <ChartCard title="Admissions vs Leads">
-          <MultiBar data={data.monthly} bars={[{ key: "leads", color: "#cbd5e1" }, { key: "admissions", color: "#6366f1" }]} />
-        </ChartCard>
-      </div>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Monthly Performance</CardTitle></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Month</TableHead>
+                  <TableHead className="text-right">Leads</TableHead>
+                  <TableHead className="text-right">Admissions</TableHead>
+                  <TableHead className="text-right">Revenue</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.monthly.slice(-6).map((m) => (
+                  <TableRow key={m.label}>
+                    <TableCell>{m.label}</TableCell>
+                    <TableCell className="text-right">{m.leads}</TableCell>
+                    <TableCell className="text-right font-medium">{m.admissions}</TableCell>
+                    <TableCell className="text-right">{currency(m.revenue)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Lead Aging" subtitle="Active leads by age">
-          <BarSeries data={data.leadAging.map((b) => ({ label: b.range, value: b.count }))} dataKey="value" color="#f59e0b" />
-        </ChartCard>
-        <ChartCard title="Admissions Per Month">
-          <BarSeries data={data.monthly.map((m) => ({ label: m.label, value: m.admissions }))} dataKey="value" color="#10b981" />
-        </ChartCard>
+        <Card>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Lead Aging</CardTitle><p className="text-xs text-muted-foreground">Active leads by age</p></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Age</TableHead>
+                  <TableHead className="text-right">Leads</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.leadAging.map((b) => (
+                  <TableRow key={b.range}>
+                    <TableCell>{b.range}</TableCell>
+                    <TableCell className="text-right font-medium">{b.count}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </div>
     </div>
-  );
-}
-
-function ChartCard({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">{title}</CardTitle>
-        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
-      </CardHeader>
-      <CardContent><div className="h-64">{children}</div></CardContent>
-    </Card>
   );
 }
 

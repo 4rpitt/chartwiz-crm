@@ -1,7 +1,6 @@
 import {
   Users2,
   UserPlus,
-  TrendingUp,
   IndianRupee,
   Clock,
   CalendarClock,
@@ -13,20 +12,27 @@ import {
   Timer,
   CalendarDays,
   XCircle,
+  Headset,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { AreaTrend, LineSeries, Donut, MultiBar } from "@/components/charts/Charts";
 import { useDashboard, useDashboardCharts } from "@/hooks/useData";
 import { useAuth } from "@/store/auth";
 import { currency, compactCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { LucideIcon } from "lucide-react";
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { data: k, isLoading } = useDashboard();
   const { data: charts } = useDashboardCharts();
+
+  const sources = charts?.sourceDistribution ?? [];
+  const maxSource = Math.max(1, ...sources.map((s) => s.value));
+  const months = charts?.admissionsTrend ?? [];
+  const recentMonths = months.slice(-6);
 
   return (
     <div>
@@ -66,47 +72,52 @@ export default function Dashboard() {
             <HighlightCard icon={Headset} title="Best Counselor" value={k.bestCounselor?.name ?? "—"} sub={k.bestCounselor ? `${k.bestCounselor.admissions} admissions` : "No data"} tone="bg-gradient-to-br from-violet-500 to-fuchsia-600" />
             <HighlightCard icon={CalendarDays} title="Today" value={`${k.admissionsToday} admissions`} sub={`${k.leadsToday} new leads • ${k.followUpsToday} follow-ups`} tone="bg-gradient-to-br from-primary to-indigo-600" />
           </div>
+
+          {/* Lightweight breakdowns (no chart library) */}
+          <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Leads by Source</CardTitle></CardHeader>
+              <CardContent className="space-y-2">
+                {sources.length === 0 && <p className="text-sm text-muted-foreground">No data yet.</p>}
+                {sources.map((s) => (
+                  <div key={s.name} className="flex items-center gap-3">
+                    <span className="w-28 shrink-0 truncate text-sm">{s.name}</span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full" style={{ width: `${(s.value / maxSource) * 100}%`, background: s.color }} />
+                    </div>
+                    <span className="w-8 shrink-0 text-right text-sm font-medium">{s.value}</span>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2"><CardTitle className="text-base">Last 6 Months</CardTitle></CardHeader>
+              <CardContent>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-muted-foreground">
+                      <th className="pb-1 font-medium">Month</th>
+                      <th className="pb-1 text-right font-medium">Admissions</th>
+                      <th className="pb-1 text-right font-medium">Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {recentMonths.map((m) => (
+                      <tr key={m.label} className="border-t border-border/60">
+                        <td className="py-1.5">{m.label}</td>
+                        <td className="py-1.5 text-right font-medium">{m.admissions}</td>
+                        <td className="py-1.5 text-right">{currency(m.revenue)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          </div>
         </>
       )}
-
-      {/* Charts */}
-      <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <ChartCard className="lg:col-span-2" title="Lead Trend" subtitle="Last 30 days">
-          <AreaTrend data={charts?.leadTrend ?? []} dataKey="leads" />
-        </ChartCard>
-        <ChartCard title="Lead Sources">
-          <Donut data={charts?.sourceDistribution ?? []} />
-          <Legend items={charts?.sourceDistribution ?? []} />
-        </ChartCard>
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Revenue Trend" subtitle="Last 12 months">
-          <LineSeries data={charts?.revenueTrend ?? []} dataKey="revenue" />
-        </ChartCard>
-        <ChartCard title="Admissions Trend" subtitle="Last 12 months">
-          <MultiBar data={charts?.admissionsTrend ?? []} bars={[{ key: "admissions", color: "#6366f1" }]} />
-        </ChartCard>
-      </div>
     </div>
-  );
-}
-
-import { Headset } from "lucide-react";
-import { cn } from "@/lib/utils";
-import type { LucideIcon } from "lucide-react";
-
-function ChartCard({ title, subtitle, children, className }: { title: string; subtitle?: string; children: React.ReactNode; className?: string }) {
-  return (
-    <Card className={className}>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">{title}</CardTitle>
-        {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
-      </CardHeader>
-      <CardContent>
-        <div className="h-64">{children}</div>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -118,19 +129,6 @@ function HighlightCard({ icon: Icon, title, value, sub, tone }: { icon: LucideIc
       <p className="mt-3 text-xs font-medium uppercase tracking-wide text-white/80">{title}</p>
       <p className="mt-0.5 truncate text-lg font-bold">{value}</p>
       <p className="text-xs text-white/80">{sub}</p>
-    </div>
-  );
-}
-
-function Legend({ items }: { items: { name: string; color: string; value: number }[] }) {
-  return (
-    <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
-      {items.slice(0, 6).map((i) => (
-        <span key={i.name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="h-2.5 w-2.5 rounded-full" style={{ background: i.color }} />
-          {i.name} ({i.value})
-        </span>
-      ))}
     </div>
   );
 }
