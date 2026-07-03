@@ -322,23 +322,28 @@ async function seedSampleData() {
 async function main() {
   console.log("Seeding database…");
   await enableWal();
+
+  // A brand-new database has ZERO users. Any existing install (even one where you
+  // deleted all courses/leads) already has at least the admin — so this reliably
+  // tells a fresh install apart from an existing one.
+  const isFreshInstall = (await prisma.user.count()) === 0;
+
   // Always safe: adds any missing settings keys + guarantees an admin exists for login.
   await ensureSettings();
   await ensureDefaultAdmin();
 
-  // Default reference data + demo data are seeded ONCE, on a fresh database only.
+  // Default reference data + demo data are seeded ONCE, on a fresh install only.
   // After that a "seededDefaults" flag prevents re-adding anything on updates — so
   // records you delete never come back.
   const flag = await prisma.setting.findUnique({ where: { key: "seededDefaults" } });
   if (!flag) {
-    const fresh = (await prisma.course.count()) === 0 && (await prisma.lead.count()) === 0;
-    if (fresh) {
+    if (isFreshInstall) {
       await ensureSources();
       await ensureCourses();
       await seedDemoCounselors();
       await seedSampleData();
     } else {
-      console.log("  → existing data found — skipping default/demo seeding");
+      console.log("  → existing install — skipping all default/demo seeding");
     }
     await prisma.setting.upsert({
       where: { key: "seededDefaults" },
