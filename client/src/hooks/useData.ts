@@ -210,6 +210,37 @@ export function usePaymentSummary() {
   });
 }
 
+export interface StudentDue {
+  studentId: string;
+  name: string;
+  phone: string;
+  rollNo: string;
+  course: string | null;
+  courseColor: string | null;
+  netFee: number;
+  paid: number;
+  pending: number;
+  reminderAt: string | null;
+}
+
+export function usePaymentDues() {
+  return useQuery({
+    queryKey: ["payments", "dues"],
+    queryFn: async () => (await api.get<StudentDue[]>("/payments/dues")).data,
+  });
+}
+
+export function useSetFeeReminder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { studentId: string; dueAt: string }) => (await api.post("/payments/set-reminder", input)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["payments"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
+  });
+}
+
 export function usePaymentMutations() {
   const qc = useQueryClient();
   const inv = () => {
