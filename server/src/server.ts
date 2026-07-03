@@ -7,8 +7,17 @@ import { env } from "./config/env.js";
 import { prisma, enableWal } from "./config/prisma.js";
 import { logger } from "./lib/logger.js";
 import { startBackupScheduler } from "./modules/backup/backup.service.js";
-import { startExcelExportScheduler } from "./modules/import-export/exportAll.service.js";
+import { startExcelExportScheduler, scheduleExcelRefresh } from "./modules/import-export/exportAll.service.js";
 import { openBrowser } from "./utils/openBrowser.js";
+
+// Any data change (create/update/delete) triggers a debounced Excel refresh so the
+// "ChartWiz Data (Latest).xlsx" on disk stays current automatically.
+const MUTATING = new Set(["create", "createMany", "update", "updateMany", "upsert", "delete", "deleteMany"]);
+prisma.$use(async (params, next) => {
+  const result = await next(params);
+  if (MUTATING.has(params.action)) scheduleExcelRefresh();
+  return result;
+});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 

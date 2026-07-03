@@ -212,6 +212,20 @@ export async function writeDailyExcel(): Promise<string> {
   return latest;
 }
 
+// Debounced "instant" refresh — coalesces a burst of changes into one write.
+let refreshTimer: NodeJS.Timeout | null = null;
+export function scheduleExcelRefresh(delayMs = 5000): void {
+  if (refreshTimer) clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(async () => {
+    refreshTimer = null;
+    try {
+      await writeDailyExcel();
+    } catch (e) {
+      logger.error("Instant Excel refresh failed:", e);
+    }
+  }, delayMs);
+}
+
 /** Keeps the current Excel data on disk fresh (hourly) + daily history snapshots. */
 export function startExcelExportScheduler() {
   const run = async () => {
