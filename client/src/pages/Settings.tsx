@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Building2, Tags, Database, KeyRound, Plus, Trash2, Download, RotateCcw, Save } from "lucide-react";
+import { Building2, Tags, Database, KeyRound, Plus, Trash2, Download, RotateCcw, Save, RefreshCw } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -128,11 +128,54 @@ function SourcesSettings() {
   );
 }
 
+function UpdateSection() {
+  const [busy, setBusy] = useState(false);
+  const [started, setStarted] = useState(false);
+
+  const runUpdate = async () => {
+    if (!confirm("Install the latest updates now? ChartWiz will close and reopen automatically in a few minutes. Your data is backed up first.")) return;
+    setBusy(true);
+    try {
+      await api.post("/system/update");
+      setStarted(true);
+      toast.success("Update started");
+    } catch (e) {
+      toast.error(errMessage(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">Software Update</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {started ? (
+          <div className="rounded-lg bg-primary/10 p-4 text-sm">
+            <p className="font-medium text-foreground">Updating ChartWiz…</p>
+            <p className="mt-1 text-muted-foreground">The app will close and reopen automatically in a few minutes. Please wait — a black window shows the progress. You can close this tab.</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">Download &amp; install the latest version. Your data is kept safe and backed up automatically before updating.</p>
+            <Button onClick={runUpdate} disabled={busy} className="shrink-0">
+              <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} /> {busy ? "Starting…" : "Update Now"}
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function DatabaseSettings() {
   const { data: backups } = useBackups();
   const { create, restore, remove } = useBackupMutations();
 
   return (
+    <div className="space-y-4">
+    <UpdateSection />
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">Database Backups</CardTitle>
@@ -156,6 +199,7 @@ function DatabaseSettings() {
         ))}
       </CardContent>
     </Card>
+    </div>
   );
 }
 
