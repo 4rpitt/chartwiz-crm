@@ -60,7 +60,7 @@ async function bootstrap() {
   const ip = lanIp();
   const staffUrl = ip ? `http://${ip}:${env.PORT}` : null;
   const app = createApp();
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
     logger.info(`ChartWiz CRM ready → ${url}`);
     if (staffUrl) logger.info(`Staff on the same network → ${staffUrl}`);
     writeStaffLink(staffUrl);
