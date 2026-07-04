@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useStudentMutations, useBatches } from "@/hooks/useData";
 import { useCourses } from "@/hooks/useMeta";
 import { PROGRAMS, PAYMENT_MODES } from "@/types/enums";
@@ -15,7 +16,7 @@ import { toast } from "sonner";
 
 const empty = {
   name: "", phone: "", email: "", parentName: "", city: "", state: "",
-  courseId: "", batch: "", preferredProgram: "",
+  courseId: "", batch: "", preferredProgram: "", aadhaarSubmitted: false,
   joinedAt: toInputDate(new Date()),
   totalFee: "", discount: "", initialPayment: "", paymentMode: "CASH",
 };
@@ -65,6 +66,7 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
       name: f.name, phone: f.phone, email: f.email || null, parentName: f.parentName || null,
       city: f.city || null, state: f.state || null, courseId: f.courseId || null,
       batch: f.batch || null, preferredProgram: f.preferredProgram || null,
+      aadhaarSubmitted: f.aadhaarSubmitted,
       joinedAt: f.joinedAt || null,
     };
     if (f.courseId && f.totalFee !== "") {
@@ -106,6 +108,16 @@ export function AddStudentDialog({ open, onOpenChange }: { open: boolean; onOpen
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>{PROGRAMS.map((p) => <SelectItem key={p} value={p}>{p[0] + p.slice(1).toLowerCase()}</SelectItem>)}</SelectContent>
               </Select>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 sm:col-span-2">
+              <div>
+                <Label>Aadhaar card submitted?</Label>
+                <p className="text-xs text-muted-foreground">Did the student hand in their Aadhaar card?</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">{f.aadhaarSubmitted ? "Yes" : "No"}</span>
+                <Switch checked={f.aadhaarSubmitted} onCheckedChange={(c) => setF((s) => ({ ...s, aadhaarSubmitted: c }))} />
+              </div>
             </div>
           </section>
 

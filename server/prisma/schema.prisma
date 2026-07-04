@@ -454,6 +454,7 @@ model Student {
   address          String?
   postalCode       String?
   aadhaarNo        String?
+  aadhaarSubmitted Boolean   @default(false) // did the student hand in their Aadhaar card at admission?
   preferredProgram String?   // ONLINE | OFFLINE
 
   // ── Parent / Guardian Information ──────────────────────────────────────

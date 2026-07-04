@@ -21,6 +21,7 @@ const convertSchema = z.object({
   paymentMode: z.enum(PAYMENT_MODES).default("CASH"),
   notes: z.string().optional().nullable(),
   initialPayment: z.coerce.number().min(0).optional(),
+  aadhaarSubmitted: z.boolean().optional(),
 });
 
 admissionsRouter.get("/", asyncHandler(async (req, res) => res.json(await service.listAdmissions(req.query))));

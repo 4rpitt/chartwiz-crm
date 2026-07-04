@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useCourses } from "@/hooks/useMeta";
 import { useBatches } from "@/hooks/useData";
 import { useConvertLead } from "@/hooks/useData";
@@ -26,6 +27,7 @@ export function ConvertDialog({ open, onOpenChange, lead }: { open: boolean; onO
   const [paymentMode, setPaymentMode] = useState("CASH");
   const [initialPayment, setInitialPayment] = useState(0);
   const [notes, setNotes] = useState("");
+  const [aadhaarSubmitted, setAadhaarSubmitted] = useState(false);
 
   useEffect(() => {
     const c = courses?.find((x) => x.id === courseId);
@@ -33,7 +35,10 @@ export function ConvertDialog({ open, onOpenChange, lead }: { open: boolean; onO
   }, [courseId, courses]);
 
   useEffect(() => {
-    if (open) setCourseId(lead.courseId ?? courses?.[0]?.id ?? "");
+    if (open) {
+      setCourseId(lead.courseId ?? courses?.[0]?.id ?? "");
+      setAadhaarSubmitted(false);
+    }
   }, [open, lead.courseId, courses]);
 
   const netFee = Math.max(0, totalFee - discount);
@@ -41,7 +46,7 @@ export function ConvertDialog({ open, onOpenChange, lead }: { open: boolean; onO
   const submit = async () => {
     if (!courseId) return toast.error("Select a course");
     try {
-      await convert.mutateAsync({ leadId: lead.id, courseId, batch, admissionDate, totalFee, discount, paymentMode, initialPayment, notes });
+      await convert.mutateAsync({ leadId: lead.id, courseId, batch, admissionDate, totalFee, discount, paymentMode, initialPayment, notes, aadhaarSubmitted });
       toast.success("Lead converted to student 🎓");
       onOpenChange(false);
     } catch (e) {
@@ -115,6 +120,13 @@ export function ConvertDialog({ open, onOpenChange, lead }: { open: boolean; onO
           <div className="space-y-1.5">
             <Label>Notes</Label>
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Admission notes…" />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-border px-4 py-2.5">
+            <Label>Aadhaar card submitted?</Label>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">{aadhaarSubmitted ? "Yes" : "No"}</span>
+              <Switch checked={aadhaarSubmitted} onCheckedChange={setAadhaarSubmitted} />
+            </div>
           </div>
           <div className="flex items-center justify-between rounded-lg bg-muted/60 px-4 py-3">
             <span className="text-sm text-muted-foreground">Net Payable</span>

@@ -218,6 +218,7 @@ export interface Student {
   address?: string | null;
   postalCode?: string | null;
   aadhaarNo?: string | null;
+  aadhaarSubmitted?: boolean;
   preferredProgram?: string | null;
   fatherName?: string | null;
   fatherOccupation?: string | null;

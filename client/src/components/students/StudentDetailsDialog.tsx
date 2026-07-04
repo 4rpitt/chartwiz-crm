@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useStudentMutations, useBatches } from "@/hooks/useData";
 import { GENDERS, PROGRAMS, STUDENT_STATUSES } from "@/types/enums";
 import { toInputDate } from "@/lib/format";
@@ -82,6 +83,7 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
   const [form, setForm] = useState<Form>({});
   const [photo, setPhoto] = useState<string>("");
   const [uploading, setUploading] = useState(false);
+  const [aadhaarSubmitted, setAadhaarSubmitted] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -98,6 +100,7 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
     init.dateOfBirth = toInputDate(student.dateOfBirth);
     setForm(init);
     setPhoto(student.photoUrl ?? "");
+    setAadhaarSubmitted(!!student.aadhaarSubmitted);
   }, [open, student]);
 
   const upd = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -122,6 +125,7 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
       if (payload[k] === "") payload[k] = null;
     });
     payload.dateOfBirth = form.dateOfBirth ? form.dateOfBirth : null;
+    payload.aadhaarSubmitted = aadhaarSubmitted;
     try {
       await update.mutateAsync({ id: student.id, data: payload });
       toast.success("Student details saved");
@@ -167,6 +171,13 @@ export function StudentDetailsDialog({ open, onOpenChange, student }: { open: bo
             <Fld label="Postal Code" value={V("postalCode")} onChange={(v) => upd("postalCode", v)} />
             <Fld label="Aadhaar No" value={V("aadhaarNo")} onChange={(v) => upd("aadhaarNo", v)} />
             <Fld label="State" value={V("state")} onChange={(v) => upd("state", v)} />
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 sm:col-span-2">
+              <Label>Aadhaar card submitted?</Label>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">{aadhaarSubmitted ? "Yes" : "No"}</span>
+                <Switch checked={aadhaarSubmitted} onCheckedChange={setAadhaarSubmitted} />
+              </div>
+            </div>
           </Section>
 
           <Section title="2. Course Opted">

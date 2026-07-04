@@ -16,6 +16,7 @@ interface ConvertInput {
   paymentMode?: string;
   notes?: string | null;
   initialPayment?: number; // optional first installment recorded immediately
+  aadhaarSubmitted?: boolean;
 }
 
 /**
@@ -51,6 +52,7 @@ export async function convertLead(user: JwtPayload, input: ConvertInput) {
         state: lead.state,
         courseId: input.courseId,
         batch: input.batch ?? null,
+        aadhaarSubmitted: input.aadhaarSubmitted ?? false,
         status: "ACTIVE",
         joinedAt: admissionDate,
       },

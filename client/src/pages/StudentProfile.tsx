@@ -7,7 +7,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { StatusBadge } from "@/components/common/StageBadge";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
 import { StudentDetailsDialog } from "@/components/students/StudentDetailsDialog";
 import { useStudent } from "@/hooks/useData";
@@ -47,7 +46,6 @@ export default function StudentProfile() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <ContactButtons phone={s.phone} size="sm" />
             {s.leadId && (
               <Button asChild variant="outline">
                 <Link to={`/leads/${s.leadId}`}><ExternalLink className="h-4 w-4" /> Lead History</Link>
@@ -125,6 +123,7 @@ export default function StudentProfile() {
             <Detail label="Gender" value={cap(s.gender)} />
             <Detail label="Nationality" value={s.nationality} />
             <Detail label="Aadhaar No" value={s.aadhaarNo} />
+            <Detail label="Aadhaar Card" value={<span className={s.aadhaarSubmitted ? "font-medium text-green-600 dark:text-green-400" : "text-amber-600 dark:text-amber-400"}>{s.aadhaarSubmitted ? "Submitted ✓" : "Not submitted"}</span>} />
             <Detail label="Address" value={s.address} />
             <Detail label="Postal Code" value={s.postalCode} />
             <Detail label="Program" value={cap(s.preferredProgram)} />

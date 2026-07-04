@@ -72,6 +72,7 @@ const createStudentSchema = z.object({
   courseId: z.string().optional().nullable(),
   batch: z.string().optional().nullable(),
   preferredProgram: z.enum(PROGRAMS).optional().nullable(),
+  aadhaarSubmitted: z.boolean().optional(),
   joinedAt: z.union([z.string(), z.date()]).optional().nullable(),
   totalFee: z.coerce.number().min(0).optional(),
   discount: z.coerce.number().min(0).optional(),
@@ -101,6 +102,7 @@ studentsRouter.post(
           courseId: b.courseId ?? null,
           batch: b.batch ?? null,
           preferredProgram: b.preferredProgram ?? null,
+          aadhaarSubmitted: b.aadhaarSubmitted ?? false,
           status: "ACTIVE",
           joinedAt,
         },
@@ -284,6 +286,7 @@ const updateStudentSchema = z.object({
   address: opt,
   postalCode: opt,
   aadhaarNo: opt,
+  aadhaarSubmitted: z.boolean().optional(),
   preferredProgram: z.enum(PROGRAMS).optional().nullable(),
   // parent / guardian
   fatherName: opt,

@@ -16,7 +16,6 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { BulkBar } from "@/components/common/BulkBar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "@/components/common/StageBadge";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { AddStudentDialog } from "@/components/students/AddStudentDialog";
 import { useStudents, useStudentMutations } from "@/hooks/useData";
 import { useCourses } from "@/hooks/useMeta";
@@ -192,7 +191,6 @@ export default function Students() {
                 <TableCell className="text-sm text-muted-foreground">{fmtDate(s.joinedAt)}</TableCell>
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
-                    <ContactButtons phone={s.phone} />
                     {isAdmin ? (
                       <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" title="Delete student" onClick={() => onDelete(s.id, s.name)}>
                         <Trash2 className="h-4 w-4" />
