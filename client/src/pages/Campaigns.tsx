@@ -214,7 +214,9 @@ function CampaignDialog({ open, onOpenChange, campaign }: { open: boolean; onOpe
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit}>{campaign ? "Save" : "Create"}</Button>
+          <Button onClick={submit} disabled={create.isPending || update.isPending}>
+            {create.isPending || update.isPending ? "Saving…" : campaign ? "Save" : "Create"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -18,6 +18,7 @@ import { useTasks, useTaskMutations, useMarkForDeletion } from "@/hooks/useData"
 import { useSelection } from "@/hooks/useSelection";
 import { useAuth } from "@/store/auth";
 import { confirmTwice } from "@/lib/confirm";
+import { errMessage } from "@/lib/api";
 import { bulkDelete, bulkMarkForDeletion } from "@/lib/bulk";
 import { PRIORITIES } from "@/types/enums";
 import { fmtDateTime, isOverdue } from "@/lib/format";
@@ -132,10 +133,14 @@ function TaskDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
 
   const submit = async () => {
     if (!title.trim()) return toast.error("Title required");
-    await create.mutateAsync({ title, description, priority: priority as never, dueAt: dueAt ? new Date(dueAt).toISOString() : null });
-    toast.success("Task created");
-    onOpenChange(false);
-    setTitle(""); setDescription(""); setDueAt("");
+    try {
+      await create.mutateAsync({ title, description, priority: priority as never, dueAt: dueAt ? new Date(dueAt).toISOString() : null });
+      toast.success("Task created");
+      onOpenChange(false);
+      setTitle(""); setDescription(""); setDueAt("");
+    } catch (e) {
+      toast.error(errMessage(e));
+    }
   };
 
   return (
@@ -158,7 +163,7 @@ function TaskDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit}>Create</Button>
+          <Button onClick={submit} disabled={create.isPending}>{create.isPending ? "Saving…" : "Create"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

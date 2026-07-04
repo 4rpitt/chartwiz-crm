@@ -164,7 +164,9 @@ function CourseDialog({ open, onOpenChange, course }: { open: boolean; onOpenCha
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit}>{course ? "Save" : "Create"}</Button>
+          <Button onClick={submit} disabled={create.isPending || update.isPending}>
+            {create.isPending || update.isPending ? "Saving…" : course ? "Save" : "Create"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

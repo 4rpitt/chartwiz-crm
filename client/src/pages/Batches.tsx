@@ -141,7 +141,9 @@ function BatchDialog({ open, onOpenChange, batch }: { open: boolean; onOpenChang
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit}>{batch ? "Save" : "Create"}</Button>
+          <Button onClick={submit} disabled={create.isPending || update.isPending}>
+            {create.isPending || update.isPending ? "Saving…" : batch ? "Save" : "Create"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

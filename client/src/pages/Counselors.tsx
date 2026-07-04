@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
-import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi, Smartphone } from "lucide-react";
+import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi, Smartphone, Phone } from "lucide-react";
 import { sanitizePhone, isValidPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -87,13 +87,17 @@ export default function Counselors() {
                 <div className="flex items-center gap-3">
                   {u.id !== me?.id && <Checkbox checked={sel.isSelected(u.id)} onCheckedChange={() => sel.toggle(u.id)} aria-label="Select user" />}
                   <Avatar name={u.name} color={u.avatarColor} size={44} />
-                  <div>
-                    <p className="font-semibold">{u.name}</p>
-                    <p className="text-xs text-muted-foreground">{u.email}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{u.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+                    {u.phone && (
+                      <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                        <Phone className="h-3 w-3" /> {u.phone}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon-sm" onClick={() => { setEditing(u); setOpen(true); }} title="Edit"><Pencil className="h-4 w-4" /></Button>
                   {u.id !== me?.id && (
                     <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" title="Delete user" onClick={() => onDelete(u)}><Trash2 className="h-4 w-4" /></Button>
                   )}
@@ -109,6 +113,9 @@ export default function Counselors() {
                 <Stat label="Converted" value={u.stats?.converted ?? 0} />
                 <Stat label="Conv. %" value={`${(u.stats?.conversion ?? 0).toFixed(0)}%`} />
               </div>
+              <Button variant="outline" className="mt-4 w-full" onClick={() => { setEditing(u); setOpen(true); }}>
+                <Pencil className="h-4 w-4" /> Edit details
+              </Button>
             </CardContent>
           </Card>
         ))}
@@ -130,6 +137,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange: (o: boolean) => void; user: User | null }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({ name: "", email: "", role: "COUNSELOR", phone: "", password: "", isActive: true });
+  const [saving, setSaving] = useState(false);
 
   // Load the selected user's details whenever the dialog opens (works for programmatic open).
   useEffect(() => {
@@ -139,6 +147,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
   const submit = async () => {
     if (!form.name || !form.email) return toast.error("Name and email required");
     if (form.phone && !isValidPhone(form.phone)) return toast.error("Phone number must be exactly 10 digits");
+    setSaving(true);
     try {
       if (user) {
         const { password, ...rest } = form;
@@ -153,13 +162,15 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
       onOpenChange(false);
     } catch (e) {
       toast.error(errMessage(e));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>{user ? "Edit User" : "Add User"}</DialogTitle></DialogHeader>
+      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+        <DialogHeader><DialogTitle>{user ? "Edit staff details" : "Add staff"}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5"><Label>Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
           <div className="space-y-1.5"><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></div>
@@ -178,7 +189,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={submit}>{user ? "Save" : "Create"}</Button>
+          <Button onClick={submit} disabled={saving}>{saving ? "Saving…" : user ? "Save" : "Create"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
