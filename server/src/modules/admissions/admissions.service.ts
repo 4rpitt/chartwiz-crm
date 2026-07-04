@@ -2,7 +2,7 @@ import { prisma } from "../../config/prisma.js";
 import { BadRequest, Conflict, NotFound } from "../../lib/errors.js";
 import { logActivity } from "../../utils/activity.js";
 import { logAudit } from "../../utils/audit.js";
-import { nextEnrollmentNo, nextRollNo, nextReceiptNo } from "../../utils/sequence.js";
+import { nextEnrollmentNo, nextRollNo, receiptSeqBase, formatReceiptNo } from "../../utils/sequence.js";
 import { getPageParams, paginated } from "../../utils/pagination.js";
 import type { JwtPayload } from "../../lib/jwt.js";
 
@@ -87,10 +87,13 @@ export async function convertLead(user: JwtPayload, input: ConvertInput) {
     // Immediate payment (if any) + the remaining balance as a PENDING installment,
     // so the dues show under the Payments "Pending" tab and in fee reminders.
     const paidNow = Math.min(Number(input.initialPayment) || 0, netFee);
+    // Reserve receipt numbers with a local counter so the paid + pending rows
+    // never share a number (findMany can't see uncommitted rows in this tx).
+    let receiptSeq = await receiptSeqBase();
     if (paidNow > 0) {
       await tx.payment.create({
         data: {
-          receiptNo: await nextReceiptNo(),
+          receiptNo: formatReceiptNo(++receiptSeq),
           studentId: student.id,
           collectedById: user.sub,
           amount: paidNow,
@@ -105,7 +108,7 @@ export async function convertLead(user: JwtPayload, input: ConvertInput) {
     if (remaining > 0) {
       await tx.payment.create({
         data: {
-          receiptNo: await nextReceiptNo(),
+          receiptNo: formatReceiptNo(++receiptSeq),
           studentId: student.id,
           amount: remaining,
           mode: input.paymentMode ?? "CASH",

@@ -47,3 +47,18 @@ export async function nextReceiptNo(): Promise<string> {
   const rows = await prisma.payment.findMany({ select: { receiptNo: true } });
   return `RCPT-${pad(maxTrailingNumber(rows, "receiptNo") + 1, 6)}`;
 }
+
+/**
+ * Highest existing receipt number (0 if none). When creating SEVERAL receipts in
+ * one transaction, read this once and drive them with a local counter via
+ * {@link formatReceiptNo} — otherwise each nextReceiptNo() reads the same
+ * committed max (it can't see the uncommitted rows) and produces duplicates.
+ */
+export async function receiptSeqBase(): Promise<number> {
+  const rows = await prisma.payment.findMany({ select: { receiptNo: true } });
+  return maxTrailingNumber(rows, "receiptNo");
+}
+
+export function formatReceiptNo(n: number): string {
+  return `RCPT-${pad(n, 6)}`;
+}

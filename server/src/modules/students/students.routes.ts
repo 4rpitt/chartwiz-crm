@@ -10,7 +10,7 @@ import { NotFound } from "../../lib/errors.js";
 import { getPageParams, paginated } from "../../utils/pagination.js";
 import { logAudit } from "../../utils/audit.js";
 import { clearDeletionRequest } from "../deletion-requests/deletionRequests.routes.js";
-import { nextRollNo, nextEnrollmentNo, nextReceiptNo } from "../../utils/sequence.js";
+import { nextRollNo, nextEnrollmentNo, receiptSeqBase, formatReceiptNo } from "../../utils/sequence.js";
 import { STUDENT_STATUSES, GENDERS, PROGRAMS, PAYMENT_MODES } from "../../lib/constants.js";
 
 export const studentsRouter = Router();
@@ -126,10 +126,12 @@ studentsRouter.post(
         });
         const netFee = totalFee - discount;
         const paidNow = Math.min(Number(b.initialPayment) || 0, netFee);
+        // Distinct receipt numbers for the paid + pending rows (see receiptSeqBase).
+        let receiptSeq = await receiptSeqBase();
         if (paidNow > 0) {
           await tx.payment.create({
             data: {
-              receiptNo: await nextReceiptNo(),
+              receiptNo: formatReceiptNo(++receiptSeq),
               studentId: created.id,
               collectedById: req.user!.sub,
               amount: paidNow,
@@ -146,7 +148,7 @@ studentsRouter.post(
         if (remaining > 0) {
           await tx.payment.create({
             data: {
-              receiptNo: await nextReceiptNo(),
+              receiptNo: formatReceiptNo(++receiptSeq),
               studentId: created.id,
               amount: remaining,
               mode: b.paymentMode ?? "CASH",
