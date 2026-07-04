@@ -8,8 +8,6 @@ import {
   StickyNote,
   CheckSquare,
   CalendarClock,
-  Wallet,
-  FileText,
   UserCircle2,
   Trash2,
   Plus,
@@ -46,6 +44,20 @@ export default function LeadProfile() {
   const [editOpen, setEditOpen] = useState(false);
   const [convertOpen, setConvertOpen] = useState(false);
   const [followUpOpen, setFollowUpOpen] = useState(false);
+  const [fuConfig, setFuConfig] = useState({ title: "Schedule Follow-up", dateLabel: "Date", defaultNotes: "" });
+
+  // Changing to a stage that implies a scheduled date should ask for that date.
+  const onStageChange = (stage: string) => {
+    if (!lead) return;
+    changeStage.mutate({ id: lead.id, stage });
+    if (stage === "DEMO_SCHEDULED") {
+      setFuConfig({ title: "Schedule Demo", dateLabel: "Demo date", defaultNotes: "Demo scheduled" });
+      setFollowUpOpen(true);
+    } else if (stage === "FOLLOW_UP") {
+      setFuConfig({ title: "Schedule Follow-up", dateLabel: "Follow-up date", defaultNotes: "" });
+      setFollowUpOpen(true);
+    }
+  };
 
   if (isLoading || !lead) {
     return (
@@ -92,7 +104,7 @@ export default function LeadProfile() {
 
           <div className="flex flex-wrap items-center gap-2">
             <ContactButtons leadId={lead.id} phone={lead.phone} size="sm" />
-            <Select value={lead.stage} onValueChange={(stage) => changeStage.mutate({ id: lead.id, stage })}>
+            <Select value={lead.stage} onValueChange={onStageChange}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue />
               </SelectTrigger>
@@ -143,9 +155,7 @@ export default function LeadProfile() {
           <TabsTrigger value="notes"><StickyNote /> Notes</TabsTrigger>
           <TabsTrigger value="tasks"><CheckSquare /> Tasks</TabsTrigger>
           <TabsTrigger value="followups"><CalendarClock /> Follow Ups</TabsTrigger>
-          <TabsTrigger value="payments"><Wallet /> Payments</TabsTrigger>
           <TabsTrigger value="admission"><GraduationCap /> Admission</TabsTrigger>
-          <TabsTrigger value="documents"><FileText /> Documents</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -162,24 +172,18 @@ export default function LeadProfile() {
         </TabsContent>
         <TabsContent value="followups">
           <div className="mb-3 flex justify-end">
-            <Button onClick={() => setFollowUpOpen(true)}><Plus className="h-4 w-4" /> Schedule Follow-up</Button>
+            <Button onClick={() => { setFuConfig({ title: "Schedule Follow-up", dateLabel: "Date", defaultNotes: "" }); setFollowUpOpen(true); }}><Plus className="h-4 w-4" /> Schedule Follow-up</Button>
           </div>
           <LeadFollowUpsPanel followUps={lead.followUps ?? []} />
         </TabsContent>
-        <TabsContent value="payments">
-          <PaymentsTab lead={lead} />
-        </TabsContent>
         <TabsContent value="admission">
           <AdmissionTab lead={lead} onConvert={() => setConvertOpen(true)} />
-        </TabsContent>
-        <TabsContent value="documents">
-          <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">Document storage is local-only. Attach physical/file references in Notes for now.</CardContent></Card>
         </TabsContent>
       </Tabs>
 
       <LeadFormDialog open={editOpen} onOpenChange={setEditOpen} lead={lead} />
       <ConvertDialog open={convertOpen} onOpenChange={setConvertOpen} lead={lead} />
-      <FollowUpDialog open={followUpOpen} onOpenChange={setFollowUpOpen} leadId={lead.id} />
+      <FollowUpDialog open={followUpOpen} onOpenChange={setFollowUpOpen} leadId={lead.id} title={fuConfig.title} dateLabel={fuConfig.dateLabel} defaultNotes={fuConfig.defaultNotes} />
     </div>
   );
 }
@@ -245,33 +249,6 @@ function Overview({ lead }: { lead: import("@/types").Lead }) {
         </Card>
       )}
     </div>
-  );
-}
-
-function PaymentsTab({ lead }: { lead: import("@/types").Lead }) {
-  const payments = lead.student?.payments ?? [];
-  if (!lead.studentId) {
-    return <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">Payments appear after the lead is converted to a student.</CardContent></Card>;
-  }
-  return (
-    <Card>
-      <CardHeader><CardTitle className="text-base">Payment History</CardTitle></CardHeader>
-      <CardContent className="space-y-2">
-        {payments.length === 0 && <p className="text-sm text-muted-foreground">No payments recorded.</p>}
-        {payments.map((p) => (
-          <div key={p.id} className="flex items-center justify-between rounded-lg border border-border p-3">
-            <div>
-              <p className="font-medium">{currency(p.amount)}</p>
-              <p className="text-xs text-muted-foreground">{p.receiptNo} • {p.mode}</p>
-            </div>
-            <StatusBadge status={p.status} />
-          </div>
-        ))}
-        <Button asChild variant="outline" className="w-full">
-          <Link to={`/students/${lead.studentId}`}>Manage in Student Profile</Link>
-        </Button>
-      </CardContent>
-    </Card>
   );
 }
 

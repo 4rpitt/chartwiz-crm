@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,21 +10,42 @@ import { PRIORITIES } from "@/types/enums";
 import { errMessage } from "@/lib/api";
 import { toast } from "sonner";
 
-export function FollowUpDialog({ open, onOpenChange, leadId }: { open: boolean; onOpenChange: (o: boolean) => void; leadId: string }) {
+export function FollowUpDialog({
+  open,
+  onOpenChange,
+  leadId,
+  title = "Schedule Follow-up",
+  dateLabel = "Date",
+  defaultNotes = "",
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  leadId: string;
+  title?: string;
+  dateLabel?: string;
+  defaultNotes?: string;
+}) {
   const { create } = useFollowUpMutations();
   const [scheduledAt, setScheduledAt] = useState("");
   const [priority, setPriority] = useState("MEDIUM");
   const [notes, setNotes] = useState("");
+
+  // Fresh defaults each time the dialog opens (so demo vs. follow-up read right).
+  useEffect(() => {
+    if (open) {
+      setScheduledAt("");
+      setPriority("MEDIUM");
+      setNotes(defaultNotes);
+    }
+  }, [open, defaultNotes]);
 
   const submit = async () => {
     if (!scheduledAt) return toast.error("Pick a date");
     try {
       // Store at local midday so the follow-up always lands on the chosen day.
       await create.mutateAsync({ leadId, scheduledAt: new Date(`${scheduledAt}T12:00:00`).toISOString(), priority: priority as never, notes });
-      toast.success("Follow-up scheduled");
+      toast.success("Date saved");
       onOpenChange(false);
-      setScheduledAt("");
-      setNotes("");
     } catch (e) {
       toast.error(errMessage(e));
     }
@@ -34,11 +55,11 @@ export function FollowUpDialog({ open, onOpenChange, leadId }: { open: boolean; 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Schedule Follow-up</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label>Date</Label>
+            <Label>{dateLabel}</Label>
             <Input type="date" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
           </div>
           <div className="space-y-1.5">

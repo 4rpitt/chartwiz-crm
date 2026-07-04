@@ -67,7 +67,8 @@ export function Timeline({ leadId }: { leadId: string }) {
                     <Avatar name={a.user.name} color={a.user.avatarColor} size={16} /> {a.user.name}
                   </span>
                 )}
-                <span title={fmtDateTime(a.createdAt)}>{fromNow(a.createdAt)}</span>
+                <span className="font-medium text-foreground/80">{fmtDateTime(a.createdAt)}</span>
+                <span className="text-muted-foreground/70">· {fromNow(a.createdAt)}</span>
               </div>
             </div>
           </div>
