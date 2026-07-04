@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi } from "lucide-react";
+import QRCode from "qrcode";
+import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi, Smartphone } from "lucide-react";
 import { sanitizePhone, isValidPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -187,7 +188,15 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
 function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { data: config } = useConfig();
   const [copied, setCopied] = useState(false);
+  const [qr, setQr] = useState("");
   const url = config?.shareUrl ?? "";
+
+  useEffect(() => {
+    if (!url) { setQr(""); return; }
+    QRCode.toDataURL(url, { width: 260, margin: 1, errorCorrectionLevel: "M" })
+      .then(setQr)
+      .catch(() => setQr(""));
+  }, [url]);
 
   const copy = async () => {
     try {
@@ -211,13 +220,23 @@ function ShareDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 
         {url ? (
           <>
+            {qr && (
+              <div className="flex flex-col items-center gap-2 rounded-xl border bg-white p-4">
+                <img src={qr} alt="Scan to open ChartWiz" width={200} height={200} className="rounded-lg" />
+                <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <Smartphone className="h-3.5 w-3.5" /> Scan with your phone camera to open ChartWiz
+                </p>
+              </div>
+            )}
             <div className="flex items-center gap-2">
               <Input readOnly value={url} onFocus={(e) => e.target.select()} className="font-mono text-sm" />
               <Button onClick={copy} className="shrink-0">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}</Button>
             </div>
             <div className="mt-2 space-y-2 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
               <p className="flex items-center gap-1.5"><Wifi className="h-3.5 w-3.5" /> This computer must be ON and running ChartWiz, on the same Wi-Fi/network.</p>
-              <p>Tip: on a staff device, open the link in Edge/Chrome → menu → Apps → "Install this site as an app" for a ChartWiz icon.</p>
+              <p><span className="font-medium text-foreground">Phone:</span> point your camera at the QR code, then tap the link.</p>
+              <p><span className="font-medium text-foreground">Another PC:</span> type the link above into Chrome/Edge.</p>
+              <p>Tip: open the link in Edge/Chrome → menu → Apps → "Install this site as an app" for a ChartWiz icon.</p>
             </div>
           </>
         ) : (
