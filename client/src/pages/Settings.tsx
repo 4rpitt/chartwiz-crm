@@ -290,7 +290,9 @@ function SecuritySettings() {
   const [confirm, setConfirm] = useState("");
 
   const submit = async () => {
-    if (next.length < 6) return toast.error("New password must be at least 6 characters");
+    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next)) {
+      return toast.error("Password must be at least 8 characters with a letter and a number");
+    }
     if (next !== confirm) return toast.error("Passwords do not match");
     try {
       await api.post("/auth/change-password", { currentPassword: current, newPassword: next });
@@ -306,7 +308,7 @@ function SecuritySettings() {
       <CardHeader><CardTitle className="text-base">Change Password</CardTitle></CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5"><Label>Current Password</Label><Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label>New Password</Label><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} /></div>
+        <div className="space-y-1.5"><Label>New Password</Label><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} /><p className="text-[11px] text-muted-foreground">At least 8 characters, including a letter and a number.</p></div>
         <div className="space-y-1.5"><Label>Confirm New Password</Label><Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
         <Button onClick={submit}><KeyRound className="h-4 w-4" /> Update Password</Button>
       </CardContent>

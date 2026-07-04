@@ -9,6 +9,7 @@ import { prisma } from "../../config/prisma.js";
 import { hashPassword } from "../../lib/password.js";
 import { logAudit } from "../../utils/audit.js";
 import { ROLES } from "../../lib/constants.js";
+import { strongPassword } from "../auth/auth.schema.js";
 import { startOfMonth } from "../../utils/dates.js";
 
 export const usersRouter = Router();
@@ -33,7 +34,7 @@ const updateSchema = z.object({
   role: z.enum(ROLES).optional(),
   avatarColor: z.string().optional(),
   isActive: z.boolean().optional(),
-  password: z.string().min(6).optional(),
+  password: strongPassword.optional(),
 });
 
 /** List counselors/staff with live performance counters. */

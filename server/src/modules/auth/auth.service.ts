@@ -29,11 +29,35 @@ function publicUser(u: {
   };
 }
 
+// In-memory brute-force guard: locks an email after too many wrong passwords.
+// Resets on server restart, which is fine for a single-PC local deployment.
+const MAX_ATTEMPTS = 5;
+const LOCK_MS = 15 * 60 * 1000; // 15 minutes
+const loginAttempts = new Map<string, { count: number; lockedUntil: number }>();
+
 export async function login(input: z.infer<typeof loginSchema>) {
-  const user = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
-  if (!user || !user.isActive) throw Unauthorized("Invalid credentials");
-  const ok = await verifyPassword(input.password, user.passwordHash);
-  if (!ok) throw Unauthorized("Invalid credentials");
+  const email = input.email.toLowerCase();
+
+  const rec = loginAttempts.get(email);
+  if (rec && rec.lockedUntil > Date.now()) {
+    const mins = Math.ceil((rec.lockedUntil - Date.now()) / 60000);
+    throw Unauthorized(`Too many failed attempts. Please try again in ${mins} minute${mins === 1 ? "" : "s"}.`);
+  }
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  const ok = user && user.isActive ? await verifyPassword(input.password, user.passwordHash) : false;
+  if (!ok || !user) {
+    // Record the failed attempt and lock the account after too many in a row.
+    const cur = loginAttempts.get(email) ?? { count: 0, lockedUntil: 0 };
+    cur.count += 1;
+    if (cur.count >= MAX_ATTEMPTS) {
+      cur.lockedUntil = Date.now() + LOCK_MS;
+      cur.count = 0;
+    }
+    loginAttempts.set(email, cur);
+    throw Unauthorized("Invalid credentials");
+  }
+  loginAttempts.delete(email); // successful login clears the counter
 
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 

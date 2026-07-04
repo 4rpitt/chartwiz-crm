@@ -30,8 +30,8 @@ export default function StudentProfile() {
       </button>
 
       <Card className="mb-5">
-        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
+        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
             {s.photoUrl ? (
               <img src={s.photoUrl} alt={s.name} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-border" />
             ) : (

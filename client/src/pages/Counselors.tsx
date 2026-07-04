@@ -184,7 +184,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
             </div>
             <div className="space-y-1.5"><Label>Phone (10 digits)</Label><Input inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: sanitizePhone(e.target.value) })} placeholder="9876543210" /></div>
           </div>
-          <div className="space-y-1.5"><Label>{user ? "New Password (optional)" : "Password"}</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={user ? "Leave blank to keep" : "min 6 chars"} /></div>
+          <div className="space-y-1.5"><Label>{user ? "New Password (optional)" : "Password"}</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={user ? "Leave blank to keep" : "Min 8, a letter & a number"} /><p className="text-[11px] text-muted-foreground">At least 8 characters, including a letter and a number.</p></div>
           {user && <div className="flex items-center justify-between"><Label>Active</Label><Switch checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c })} /></div>}
         </div>
         <DialogFooter>

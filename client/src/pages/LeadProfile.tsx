@@ -78,10 +78,10 @@ export default function LeadProfile() {
 
       {/* Header card */}
       <Card className="mb-5">
-        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-4">
+        <CardContent className="flex flex-col gap-4 p-5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
             <Avatar name={lead.studentName} color={lead.assignedTo?.avatarColor ?? "#6366f1"} size={56} />
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl font-bold">{lead.studentName}</h1>
                 <Badge variant="outline">{lead.code}</Badge>
