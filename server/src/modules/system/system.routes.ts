@@ -26,6 +26,31 @@ systemRouter.get(
 );
 
 /**
+ * Current installed version info. `lastUpdate` is the build timestamp of the
+ * running app (rewritten on every update/setup), so it reliably answers
+ * "when was ChartWiz last updated?" without needing git.
+ */
+systemRouter.get(
+  "/version",
+  asyncHandler(async (_req, res) => {
+    const artifacts = [
+      path.join(ROOT, "client", "dist", "index.html"),
+      path.join(ROOT, "server", "dist", "server.js"),
+    ];
+    let lastUpdate: string | null = null;
+    for (const f of artifacts) {
+      try {
+        const m = fs.statSync(f).mtime;
+        if (!lastUpdate || m.getTime() > new Date(lastUpdate).getTime()) lastUpdate = m.toISOString();
+      } catch {
+        /* artifact not present (e.g. dev mode) */
+      }
+    }
+    res.json({ lastUpdate });
+  })
+);
+
+/**
  * Admin-only: launches the Windows updater in a detached console. It stops the app,
  * pulls the latest version, rebuilds, and relaunches ChartWiz automatically.
  */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Building2, Tags, Database, KeyRound, Plus, Trash2, Download, RotateCcw, Save, RefreshCw } from "lucide-react";
+import { Building2, Tags, Database, KeyRound, Plus, Trash2, Download, RotateCcw, Save, RefreshCw, CheckCircle2, Clock } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -129,20 +129,66 @@ function SourcesSettings() {
 }
 
 function UpdateSection() {
-  const [busy, setBusy] = useState(false);
-  const [started, setStarted] = useState(false);
+  const [supported, setSupported] = useState(true);
+  const [lastUpdate, setLastUpdate] = useState<string | null>(null);
+  const [phase, setPhase] = useState<"idle" | "running" | "done" | "timeout">("idle");
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    api.get("/system/update-status").then(({ data }) => setSupported(!!data.supported)).catch(() => {});
+    api.get("/system/version").then(({ data }) => setLastUpdate(data.lastUpdate ?? null)).catch(() => {});
+  }, []);
 
   const runUpdate = async () => {
     if (!confirm("Install the latest updates now? ChartWiz will close and reopen automatically in a few minutes. Your data is backed up first.")) return;
-    setBusy(true);
+    const before = lastUpdate;
+    setPhase("running");
+    setProgress(3);
     try {
       await api.post("/system/update");
-      setStarted(true);
-      toast.success("Update started");
     } catch (e) {
       toast.error(errMessage(e));
-      setBusy(false);
+      setPhase("idle");
+      setProgress(0);
+      return;
     }
+
+    // The updater stops the server while it rebuilds, so it can't report live
+    // progress. We ease a bar toward 95% on a time estimate, then jump to 100%
+    // the moment the rebuilt server comes back online.
+    const startedAt = Date.now();
+    const ESTIMATE_MS = 180_000; // ~3 min typical
+    let serverWentDown = false;
+    let finished = false;
+
+    const tick = setInterval(() => {
+      const pct = Math.min(95, Math.round(((Date.now() - startedAt) / ESTIMATE_MS) * 95));
+      setProgress((p) => Math.max(p, pct));
+    }, 1000);
+
+    const poll = setInterval(async () => {
+      try {
+        const { data } = await api.get("/system/version");
+        // Reaching this branch means the server is up. Completion = it came back
+        // AFTER going down (a real restart), which is what an update does.
+        if (serverWentDown) {
+          finished = true;
+          clearInterval(poll); clearInterval(tick);
+          setLastUpdate(data.lastUpdate ?? before);
+          setProgress(100);
+          setPhase("done");
+        }
+      } catch {
+        serverWentDown = true; // unreachable → update is in progress
+      }
+    }, 3000);
+
+    // Safety net: if it never comes back, stop pretending after 10 minutes.
+    setTimeout(() => {
+      if (finished) return;
+      clearInterval(poll); clearInterval(tick);
+      setPhase("timeout");
+    }, 600_000);
   };
 
   return (
@@ -150,18 +196,53 @@ function UpdateSection() {
       <CardHeader>
         <CardTitle className="text-base">Software Update</CardTitle>
       </CardHeader>
-      <CardContent>
-        {started ? (
-          <div className="rounded-lg bg-primary/10 p-4 text-sm">
-            <p className="font-medium text-foreground">Updating ChartWiz…</p>
-            <p className="mt-1 text-muted-foreground">The app will close and reopen automatically in a few minutes. Please wait — a black window shows the progress. You can close this tab.</p>
+      <CardContent className="space-y-4">
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" /> Last updated: <span className="font-medium text-foreground">{lastUpdate ? fmtDateTime(lastUpdate) : "—"}</span>
+        </p>
+
+        {phase === "running" && (
+          <div className="rounded-lg bg-primary/10 p-4">
+            <div className="mb-2 flex items-center justify-between text-sm">
+              <span className="font-medium text-foreground">Updating ChartWiz…</span>
+              <span className="font-semibold text-primary">{progress}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">Please keep the computer on. The app closes and reopens by itself when it's done.</p>
           </div>
-        ) : (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-muted-foreground">Download &amp; install the latest version. Your data is kept safe and backed up automatically before updating.</p>
-            <Button onClick={runUpdate} disabled={busy} className="shrink-0">
-              <RefreshCw className={busy ? "h-4 w-4 animate-spin" : "h-4 w-4"} /> {busy ? "Starting…" : "Update Now"}
+        )}
+
+        {phase === "done" && (
+          <div className="rounded-lg bg-green-500/10 p-4">
+            <p className="flex items-center gap-2 text-sm font-medium text-green-600 dark:text-green-400">
+              <CheckCircle2 className="h-4 w-4" /> Update complete — you're on the latest version.
+            </p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => window.location.reload()}>
+              <RefreshCw className="h-4 w-4" /> Reload ChartWiz
             </Button>
+          </div>
+        )}
+
+        {phase === "timeout" && (
+          <div className="rounded-lg bg-amber-500/10 p-4 text-sm text-amber-700 dark:text-amber-400">
+            This is taking longer than usual. ChartWiz should reopen on its own shortly. If it doesn't, open it from the desktop icon.
+          </div>
+        )}
+
+        {(phase === "idle") && (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              {supported
+                ? "Install the latest version with one click. Your data is backed up automatically first."
+                : "Updates for this system are installed manually. Ask your setup person to run the update."}
+            </p>
+            {supported && (
+              <Button onClick={runUpdate} className="shrink-0">
+                <RefreshCw className="h-4 w-4" /> Update Now
+              </Button>
+            )}
           </div>
         )}
       </CardContent>
