@@ -48,14 +48,32 @@ export function listBackups(): BackupFile[] {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 }
 
-export function restoreBackup(name: string): void {
+export async function restoreBackup(name: string): Promise<void> {
   ensureDir();
   const safe = path.basename(name); // prevent traversal
   const src = path.join(BACKUP_DIR, safe);
   if (!fs.existsSync(src)) throw new Error("Backup file not found");
+  // Flush pending writes, then release the live SQLite handle so the file can be
+  // overwritten safely (on Windows an open handle would otherwise lock the file).
+  try {
+    await prisma.$queryRawUnsafe("PRAGMA wal_checkpoint(TRUNCATE);");
+  } catch {
+    /* ignore */
+  }
+  await prisma.$disconnect();
   // Snapshot current db before overwriting
   fs.copyFileSync(DB_PATH, path.join(BACKUP_DIR, `pre-restore_${dayjs().format("YYYY-MM-DD_HH-mm-ss")}.db`));
   fs.copyFileSync(src, DB_PATH);
+  // Drop stale WAL/SHM sidecars so leftover frames can't get replayed on top of
+  // the restored database and silently undo the restore.
+  for (const ext of ["-wal", "-shm"]) {
+    const sidecar = DB_PATH + ext;
+    try {
+      if (fs.existsSync(sidecar)) fs.unlinkSync(sidecar);
+    } catch {
+      /* ignore */
+    }
+  }
   logger.info(`Database restored from ${safe}. Restart recommended.`);
 }
 

@@ -33,7 +33,7 @@ backupRouter.post(
   validate({ body: z.object({ name: z.string().min(1) }) }),
   asyncHandler(async (req, res) => {
     try {
-      service.restoreBackup(req.body.name);
+      await service.restoreBackup(req.body.name);
     } catch (e) {
       throw BadRequest(e instanceof Error ? e.message : "Restore failed");
     }
