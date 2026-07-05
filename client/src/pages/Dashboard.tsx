@@ -5,11 +5,9 @@ import {
   Clock,
   CalendarClock,
   AlertTriangle,
-  PhoneMissed,
   GraduationCap,
   Trophy,
   Target,
-  Timer,
   CalendarDays,
   XCircle,
   Headset,
@@ -63,8 +61,6 @@ export default function Dashboard() {
           <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
             <StatCard index={8} label="New Leads" value={k.newLeads} icon={UserPlus} tone="primary" />
             <StatCard index={9} label="Lost Leads" value={k.lostLeads} icon={XCircle} tone="red" />
-            <StatCard index={10} label="Missed Calls" value={k.missedCalls} icon={PhoneMissed} tone="amber" />
-            <StatCard index={11} label="Avg. Conversion Time" value={`${k.avgConversionDays}d`} icon={Timer} tone="violet" />
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
