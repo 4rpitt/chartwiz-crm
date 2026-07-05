@@ -8,7 +8,6 @@ import { Avatar } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { useFollowUps, useFollowUpMutations } from "@/hooks/useData";
 import { fmtDate, isOverdue } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -53,7 +52,6 @@ export default function FollowUps() {
               </div>
               <PriorityBadge priority={f.priority} />
               <StatusBadge status={f.status} />
-              {f.lead && <ContactButtons leadId={f.leadId} phone={f.lead.phone} />}
             </div>
           ))}
         </CardContent>

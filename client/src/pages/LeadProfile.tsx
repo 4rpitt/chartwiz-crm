@@ -21,7 +21,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { StageBadge, PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { LeadFormDialog } from "@/components/leads/LeadFormDialog";
 import { ConvertDialog } from "@/components/leads/ConvertDialog";
 import { FollowUpDialog } from "@/components/leads/FollowUpDialog";
@@ -103,7 +102,6 @@ export default function LeadProfile() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <ContactButtons leadId={lead.id} phone={lead.phone} size="sm" />
             <Select value={lead.stage} onValueChange={onStageChange}>
               <SelectTrigger className="w-[180px]">
                 <SelectValue />

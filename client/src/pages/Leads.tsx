@@ -14,7 +14,6 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { BulkBar } from "@/components/common/BulkBar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { StageBadge, PriorityBadge, StatusBadge } from "@/components/common/StageBadge";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { LeadFormDialog } from "@/components/leads/LeadFormDialog";
 import type { ImportField } from "@/components/common/DataImportDialog";
 const DataImportDialog = lazy(() => import("@/components/common/DataImportDialog").then((m) => ({ default: m.DataImportDialog })));
@@ -264,7 +263,6 @@ export default function Leads() {
                     <TableCell className="text-sm text-muted-foreground">{fmtDate(lead.createdAt)}</TableCell>
                     <TableCell onClick={(e) => e.stopPropagation()} className="text-right">
                       <div className="flex items-center justify-end gap-1">
-                        <ContactButtons leadId={lead.id} phone={lead.phone} />
                         {isAdmin ? (
                           <Button variant="ghost" size="icon-sm" className="text-destructive hover:bg-destructive/10" title="Delete lead" onClick={() => onDelete(lead.id, lead.studentName)}>
                             <Trash2 className="h-4 w-4" />

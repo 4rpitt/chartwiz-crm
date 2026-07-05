@@ -16,7 +16,6 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Avatar } from "@/components/ui/avatar";
 import { PriorityBadge } from "@/components/common/StageBadge";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { LeadFormDialog } from "@/components/leads/LeadFormDialog";
 import { useKanban, useChangeStage } from "@/hooks/useLeads";
 import { LEAD_STAGES, STAGE_META, type LeadStage } from "@/types/enums";
@@ -160,7 +159,6 @@ function LeadCard({ lead, onOpen, dragging }: { lead: Lead; onOpen?: (id: string
           {lead.assignedTo && <Avatar name={lead.assignedTo.name} color={lead.assignedTo.avatarColor} size={22} />}
           <span className="text-[11px] text-muted-foreground">{fromNow(lead.updatedAt)}</span>
         </div>
-        <ContactButtons leadId={lead.id} phone={lead.phone} />
       </div>
     </div>
   );

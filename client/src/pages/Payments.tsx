@@ -15,7 +15,6 @@ import { Pagination } from "@/components/common/Pagination";
 import { EmptyState } from "@/components/common/EmptyState";
 import { StatusBadge } from "@/components/common/StageBadge";
 import { StatCard } from "@/components/dashboard/StatCard";
-import { ContactButtons } from "@/components/leads/ContactButtons";
 import { usePayments, usePaymentSummary, usePaymentDues, useSetFeeReminder, type StudentDue } from "@/hooks/useData";
 import { downloadFile, errMessage } from "@/lib/api";
 import { currency, compactCurrency, fmtDate, fmtDateTime, toInputDate } from "@/lib/format";
@@ -143,7 +142,6 @@ function DuesView({ onBack }: { onBack: () => void }) {
               <TableCell className="text-sm text-muted-foreground">{d.reminderAt ? fmtDate(d.reminderAt) : "—"}</TableCell>
               <TableCell className="text-right">
                 <div className="flex items-center justify-end gap-1">
-                  <ContactButtons phone={d.phone} />
                   <Button variant="outline" size="sm" onClick={() => setReminderFor(d)}>
                     <BellRing className="h-4 w-4" /> {d.reminderAt ? "Edit" : "Set"} Reminder
                   </Button>
