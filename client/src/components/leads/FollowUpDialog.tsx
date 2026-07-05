@@ -17,6 +17,7 @@ export function FollowUpDialog({
   title = "Schedule Follow-up",
   dateLabel = "Date",
   defaultNotes = "",
+  onScheduled,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -24,6 +25,7 @@ export function FollowUpDialog({
   title?: string;
   dateLabel?: string;
   defaultNotes?: string;
+  onScheduled?: () => void;
 }) {
   const { create } = useFollowUpMutations();
   const [scheduledAt, setScheduledAt] = useState("");
@@ -45,6 +47,7 @@ export function FollowUpDialog({
       // Store at local midday so the follow-up always lands on the chosen day.
       await create.mutateAsync({ leadId, scheduledAt: new Date(`${scheduledAt}T12:00:00`).toISOString(), priority: priority as never, notes });
       toast.success("Date saved");
+      onScheduled?.(); // apply any pending stage change now that a date exists
       onOpenChange(false);
     } catch (e) {
       toast.error(errMessage(e));

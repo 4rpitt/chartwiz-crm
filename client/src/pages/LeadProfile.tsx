@@ -44,18 +44,36 @@ export default function LeadProfile() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [followUpOpen, setFollowUpOpen] = useState(false);
   const [fuConfig, setFuConfig] = useState({ title: "Schedule Follow-up", dateLabel: "Date", defaultNotes: "" });
+  // Stage waiting to be applied once a date is entered (Demo / Follow Up need a date).
+  const [pendingStage, setPendingStage] = useState<string | null>(null);
 
-  // Changing to a stage that implies a scheduled date should ask for that date.
+  // Moving to Demo Scheduled / Follow Up requires a date, so ask for it FIRST and
+  // only change the stage after it's saved (otherwise the stage moves with no date).
   const onStageChange = (stage: string) => {
     if (!lead) return;
-    changeStage.mutate({ id: lead.id, stage });
     if (stage === "DEMO_SCHEDULED") {
+      setPendingStage(stage);
       setFuConfig({ title: "Schedule Demo", dateLabel: "Demo date", defaultNotes: "Demo scheduled" });
       setFollowUpOpen(true);
     } else if (stage === "FOLLOW_UP") {
+      setPendingStage(stage);
       setFuConfig({ title: "Schedule Follow-up", dateLabel: "Follow-up date", defaultNotes: "" });
       setFollowUpOpen(true);
+    } else {
+      changeStage.mutate({ id: lead.id, stage });
     }
+  };
+
+  // Close the date dialog; if it was cancelled, drop the pending stage (no change).
+  const closeFollowUp = (o: boolean) => {
+    setFollowUpOpen(o);
+    if (!o) setPendingStage(null);
+  };
+
+  // Called after a date is successfully saved → now apply the pending stage.
+  const applyPendingStage = () => {
+    if (pendingStage && lead) changeStage.mutate({ id: lead.id, stage: pendingStage });
+    setPendingStage(null);
   };
 
   if (isLoading || !lead) {
@@ -170,7 +188,7 @@ export default function LeadProfile() {
         </TabsContent>
         <TabsContent value="followups">
           <div className="mb-3 flex justify-end">
-            <Button onClick={() => { setFuConfig({ title: "Schedule Follow-up", dateLabel: "Date", defaultNotes: "" }); setFollowUpOpen(true); }}><Plus className="h-4 w-4" /> Schedule Follow-up</Button>
+            <Button onClick={() => { setPendingStage(null); setFuConfig({ title: "Schedule Follow-up", dateLabel: "Date", defaultNotes: "" }); setFollowUpOpen(true); }}><Plus className="h-4 w-4" /> Schedule Follow-up</Button>
           </div>
           <LeadFollowUpsPanel followUps={lead.followUps ?? []} />
         </TabsContent>
@@ -181,7 +199,7 @@ export default function LeadProfile() {
 
       <LeadFormDialog open={editOpen} onOpenChange={setEditOpen} lead={lead} />
       <ConvertDialog open={convertOpen} onOpenChange={setConvertOpen} lead={lead} />
-      <FollowUpDialog open={followUpOpen} onOpenChange={setFollowUpOpen} leadId={lead.id} title={fuConfig.title} dateLabel={fuConfig.dateLabel} defaultNotes={fuConfig.defaultNotes} />
+      <FollowUpDialog open={followUpOpen} onOpenChange={closeFollowUp} leadId={lead.id} title={fuConfig.title} dateLabel={fuConfig.dateLabel} defaultNotes={fuConfig.defaultNotes} onScheduled={applyPendingStage} />
     </div>
   );
 }
