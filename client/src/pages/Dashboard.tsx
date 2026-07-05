@@ -12,20 +12,30 @@ import {
   XCircle,
   Headset,
 } from "lucide-react";
+import { TrendingUp, TrendingDown } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { useDashboard, useDashboardCharts } from "@/hooks/useData";
 import { useAuth } from "@/store/auth";
+import { api } from "@/lib/api";
 import { currency, compactCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
   const { data: k, isLoading } = useDashboard();
   const { data: charts } = useDashboardCharts();
+  const { data: money } = useQuery<{ collected: number; totalExpenses: number; profit: number; pending: number }>({
+    queryKey: ["expense-summary", "dashboard"],
+    queryFn: async () => (await api.get("/expenses/summary")).data,
+    enabled: isAdmin,
+  });
 
   const sources = charts?.sourceDistribution ?? [];
   const maxSource = Math.max(1, ...sources.map((s) => s.value));
@@ -68,6 +78,27 @@ export default function Dashboard() {
             <HighlightCard icon={Headset} title="Best Counselor" value={k.bestCounselor?.name ?? "—"} sub={k.bestCounselor ? `${k.bestCounselor.admissions} admissions` : "No data"} tone="bg-gradient-to-br from-violet-500 to-fuchsia-600" />
             <HighlightCard icon={CalendarDays} title="Today" value={`${k.admissionsToday} admissions`} sub={`${k.leadsToday} new leads • ${k.followUpsToday} follow-ups`} tone="bg-gradient-to-br from-primary to-indigo-600" />
           </div>
+
+          {isAdmin && money && (
+            <Link to="/expenses" className="mt-4 block">
+              <Card className="transition-shadow hover:shadow-elevated">
+                <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className={`flex items-center gap-3 ${money.profit >= 0 ? "text-green-600" : "text-red-600"}`}>
+                    {money.profit >= 0 ? <TrendingUp className="h-8 w-8" /> : <TrendingDown className="h-8 w-8" />}
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">This month's {money.profit >= 0 ? "profit" : "loss"}</p>
+                      <p className="text-2xl font-bold">{currency(Math.abs(money.profit))}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div><p className="text-sm font-bold text-green-600">{compactCurrency(money.collected)}</p><p className="text-[11px] text-muted-foreground">Collected</p></div>
+                    <div><p className="text-sm font-bold text-red-600">{compactCurrency(money.totalExpenses)}</p><p className="text-[11px] text-muted-foreground">Expenses</p></div>
+                    <div><p className="text-sm font-bold text-amber-600">{compactCurrency(money.pending)}</p><p className="text-[11px] text-muted-foreground">Pending</p></div>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          )}
 
           {/* Lightweight breakdowns (no chart library) */}
           <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

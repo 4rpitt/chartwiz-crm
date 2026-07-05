@@ -16,7 +16,7 @@ const day = (d: Date | null | undefined) => (d ? dayjs(d).format("YYYY-MM-DD") :
 
 /** Collects every table into a multi-sheet workbook definition. */
 export async function gatherAllSheets(): Promise<Sheet[]> {
-  const [leads, students, admissions, payments, campaigns, followUps, tasks, courses, users, batches, sources, salaries, attendance] =
+  const [leads, students, admissions, payments, campaigns, followUps, tasks, courses, users, batches, sources, salaries, attendance, expenses] =
     await Promise.all([
       prisma.lead.findMany({ include: { course: true, source: true, campaign: true, assignedTo: true }, orderBy: { createdAt: "desc" } }),
       prisma.student.findMany({ include: { course: true, admission: true, payments: true }, orderBy: { joinedAt: "desc" } }),
@@ -31,6 +31,7 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
       prisma.leadSource.findMany({ include: { _count: { select: { leads: true } } }, orderBy: { name: "asc" } }),
       prisma.salaryPayment.findMany({ include: { user: true }, orderBy: { paidAt: "desc" } }),
       prisma.attendance.findMany({ include: { user: true }, orderBy: [{ date: "desc" }] }),
+      prisma.expense.findMany({ orderBy: { date: "desc" } }),
     ]);
 
   const sheets: Sheet[] = [
@@ -194,6 +195,16 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
       ],
       rows: attendance.map((a) => ({
         user: a.user?.name ?? "", date: a.date, status: a.status, markedBy: a.markedBy === "SYSTEM" ? "Auto (login)" : "Admin",
+      })),
+    },
+    {
+      name: "Expenses",
+      columns: [
+        { header: "Title", key: "title" }, { header: "Category", key: "category" }, { header: "Amount", key: "amount" },
+        { header: "Date", key: "date" }, { header: "Notes", key: "notes" },
+      ],
+      rows: expenses.map((e) => ({
+        title: e.title, category: e.category, amount: e.amount, date: day(e.date), notes: e.notes ?? "",
       })),
     },
     {

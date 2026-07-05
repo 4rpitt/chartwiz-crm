@@ -25,6 +25,7 @@ import { auditRouter } from "./modules/audit/audit.routes.js";
 import { deletionRequestsRouter } from "./modules/deletion-requests/deletionRequests.routes.js";
 import { batchesRouter } from "./modules/batches/batches.routes.js";
 import { systemRouter } from "./modules/system/system.routes.js";
+import { expensesRouter } from "./modules/expenses/expenses.routes.js";
 
 export const router = Router();
 
@@ -53,4 +54,5 @@ router.use("/backup", backupRouter);
 router.use("/audit", auditRouter);
 router.use("/deletion-requests", deletionRequestsRouter);
 router.use("/batches", batchesRouter);
+router.use("/expenses", expensesRouter);
 router.use("/system", systemRouter);
