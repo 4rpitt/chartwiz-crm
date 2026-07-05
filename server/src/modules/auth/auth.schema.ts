@@ -21,6 +21,9 @@ export const registerSchema = z.object({
   role: z.enum(ROLES).default("COUNSELOR"),
   phone: z.string().optional(),
   avatarColor: z.string().optional(),
+  address: z.string().optional().nullable(),
+  fatherName: z.string().optional().nullable(),
+  qualification: z.string().optional().nullable(),
 });
 
 export const changePasswordSchema = z.object({

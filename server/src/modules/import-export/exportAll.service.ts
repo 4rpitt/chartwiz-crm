@@ -16,7 +16,7 @@ const day = (d: Date | null | undefined) => (d ? dayjs(d).format("YYYY-MM-DD") :
 
 /** Collects every table into a multi-sheet workbook definition. */
 export async function gatherAllSheets(): Promise<Sheet[]> {
-  const [leads, students, admissions, payments, campaigns, followUps, tasks, courses, users, batches, sources] =
+  const [leads, students, admissions, payments, campaigns, followUps, tasks, courses, users, batches, sources, salaries, attendance] =
     await Promise.all([
       prisma.lead.findMany({ include: { course: true, source: true, campaign: true, assignedTo: true }, orderBy: { createdAt: "desc" } }),
       prisma.student.findMany({ include: { course: true, admission: true, payments: true }, orderBy: { joinedAt: "desc" } }),
@@ -26,9 +26,11 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
       prisma.followUp.findMany({ include: { lead: true, user: true }, orderBy: { scheduledAt: "desc" } }),
       prisma.task.findMany({ include: { assignee: true, lead: true }, orderBy: { createdAt: "desc" } }),
       prisma.course.findMany({ include: { _count: { select: { leads: true, students: true } } } }),
-      prisma.user.findMany(),
+      prisma.user.findMany({ include: { _count: { select: { createdLeads: true, assignedLeads: true, followUps: true } } } }),
       prisma.batch.findMany({ include: { course: true }, orderBy: { name: "asc" } }),
       prisma.leadSource.findMany({ include: { _count: { select: { leads: true } } }, orderBy: { name: "asc" } }),
+      prisma.salaryPayment.findMany({ include: { user: true }, orderBy: { paidAt: "desc" } }),
+      prisma.attendance.findMany({ include: { user: true }, orderBy: [{ date: "desc" }] }),
     ]);
 
   const sheets: Sheet[] = [
@@ -159,14 +161,39 @@ export async function gatherAllSheets(): Promise<Sheet[]> {
       })),
     },
     {
-      name: "Counselors",
+      name: "Team",
       columns: [
         { header: "Name", key: "name" }, { header: "Email", key: "email" }, { header: "Role", key: "role" },
-        { header: "Phone", key: "phone" }, { header: "Active", key: "isActive" }, { header: "Last Login", key: "lastLoginAt" },
+        { header: "Phone", key: "phone" }, { header: "Father's Name", key: "fatherName" }, { header: "Qualification", key: "qualification" },
+        { header: "Address", key: "address" }, { header: "Leads Generated", key: "leadsGenerated" }, { header: "Assigned Leads", key: "assignedLeads" },
+        { header: "Follow-ups", key: "followUps" }, { header: "Active", key: "isActive" }, { header: "Last Login", key: "lastLoginAt" },
       ],
       rows: users.map((u) => ({
-        name: u.name, email: u.email, role: u.role, phone: u.phone ?? "", isActive: u.isActive ? "Yes" : "No",
-        lastLoginAt: fmt(u.lastLoginAt),
+        name: u.name, email: u.email, role: u.role, phone: u.phone ?? "",
+        fatherName: u.fatherName ?? "", qualification: u.qualification ?? "", address: u.address ?? "",
+        leadsGenerated: u._count.createdLeads, assignedLeads: u._count.assignedLeads, followUps: u._count.followUps,
+        isActive: u.isActive ? "Yes" : "No", lastLoginAt: fmt(u.lastLoginAt),
+      })),
+    },
+    {
+      name: "Salary",
+      columns: [
+        { header: "Team Member", key: "user" }, { header: "Amount", key: "amount" }, { header: "Paid On", key: "paidAt" },
+        { header: "For Month", key: "forMonth" }, { header: "Mode", key: "mode" }, { header: "Notes", key: "notes" },
+      ],
+      rows: salaries.map((s) => ({
+        user: s.user?.name ?? "", amount: s.amount, paidAt: day(s.paidAt), forMonth: s.forMonth ?? "",
+        mode: s.mode, notes: s.notes ?? "",
+      })),
+    },
+    {
+      name: "Attendance",
+      columns: [
+        { header: "Team Member", key: "user" }, { header: "Date", key: "date" }, { header: "Status", key: "status" },
+        { header: "Marked By", key: "markedBy" },
+      ],
+      rows: attendance.map((a) => ({
+        user: a.user?.name ?? "", date: a.date, status: a.status, markedBy: a.markedBy === "SYSTEM" ? "Auto (login)" : "Admin",
       })),
     },
     {

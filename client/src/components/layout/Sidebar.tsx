@@ -36,7 +36,7 @@ const NAV = [
   { to: "/courses", label: "Courses", icon: BookOpen },
   { to: "/batches", label: "Batches", icon: CalendarDays },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
-  { to: "/counselors", label: "Staff", icon: Headset },
+  { to: "/counselors", label: "Team", icon: Headset },
   { to: "/campaigns", label: "Campaigns", icon: Megaphone },
   { to: "/reports", label: "Reports", icon: FileText },
   { to: "/deletion-requests", label: "Deletion Requests", icon: Trash2 },

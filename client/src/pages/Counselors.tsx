@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import QRCode from "qrcode";
-import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi, Smartphone, Phone } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Plus, Headset, Pencil, Trash2, Share2, Copy, Check, Wifi, Smartphone, Phone, UserCircle2 } from "lucide-react";
 import { sanitizePhone, isValidPhone } from "@/lib/phone";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -68,8 +69,8 @@ export default function Counselors() {
   return (
     <div>
       <PageHeader
-        title="Counselors & Staff"
-        subtitle="Manage your team and track performance"
+        title="Team"
+        subtitle="Manage your team, salary, attendance & performance"
         actions={
           <>
             <Button variant="outline" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" /> Share Link</Button>
@@ -113,9 +114,14 @@ export default function Counselors() {
                 <Stat label="Converted" value={u.stats?.converted ?? 0} />
                 <Stat label="Conv. %" value={`${(u.stats?.conversion ?? 0).toFixed(0)}%`} />
               </div>
-              <Button variant="outline" className="mt-4 w-full" onClick={() => { setEditing(u); setOpen(true); }}>
-                <Pencil className="h-4 w-4" /> Edit details
-              </Button>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Button asChild variant="default">
+                  <Link to={`/team/${u.id}`}><UserCircle2 className="h-4 w-4" /> View profile</Link>
+                </Button>
+                <Button variant="outline" onClick={() => { setEditing(u); setOpen(true); }}>
+                  <Pencil className="h-4 w-4" /> Edit
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -136,12 +142,12 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange: (o: boolean) => void; user: User | null }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ name: "", email: "", role: "COUNSELOR", phone: "", password: "", isActive: true });
+  const [form, setForm] = useState({ name: "", email: "", role: "COUNSELOR", phone: "", password: "", isActive: true, address: "", fatherName: "", qualification: "" });
   const [saving, setSaving] = useState(false);
 
   // Load the selected user's details whenever the dialog opens (works for programmatic open).
   useEffect(() => {
-    if (open) setForm({ name: user?.name ?? "", email: user?.email ?? "", role: user?.role ?? "COUNSELOR", phone: user?.phone ?? "", password: "", isActive: user?.isActive ?? true });
+    if (open) setForm({ name: user?.name ?? "", email: user?.email ?? "", role: user?.role ?? "COUNSELOR", phone: user?.phone ?? "", password: "", isActive: user?.isActive ?? true, address: user?.address ?? "", fatherName: user?.fatherName ?? "", qualification: user?.qualification ?? "" });
   }, [open, user]);
 
   const submit = async () => {
@@ -154,7 +160,7 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
         await api.patch(`/users/${user.id}`, { ...rest, ...(password ? { password } : {}) });
       } else {
         if (!form.password) return toast.error("Password required for new user");
-        await api.post("/auth/register", { name: form.name, email: form.email, role: form.role, phone: form.phone, password: form.password });
+        await api.post("/auth/register", { name: form.name, email: form.email, role: form.role, phone: form.phone, password: form.password, address: form.address, fatherName: form.fatherName, qualification: form.qualification });
       }
       qc.invalidateQueries({ queryKey: ["counselors"] });
       qc.invalidateQueries({ queryKey: ["user-options"] });
@@ -184,6 +190,11 @@ function UserDialog({ open, onOpenChange, user }: { open: boolean; onOpenChange:
             </div>
             <div className="space-y-1.5"><Label>Phone (10 digits)</Label><Input inputMode="numeric" value={form.phone} onChange={(e) => setForm({ ...form, phone: sanitizePhone(e.target.value) })} placeholder="9876543210" /></div>
           </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5"><Label>Father's Name</Label><Input value={form.fatherName} onChange={(e) => setForm({ ...form, fatherName: e.target.value })} /></div>
+            <div className="space-y-1.5"><Label>Qualification</Label><Input value={form.qualification} onChange={(e) => setForm({ ...form, qualification: e.target.value })} placeholder="e.g. B.Com" /></div>
+          </div>
+          <div className="space-y-1.5"><Label>Address</Label><Input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></div>
           <div className="space-y-1.5"><Label>{user ? "New Password (optional)" : "Password"}</Label><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={user ? "Leave blank to keep" : "Min 8, a letter & a number"} /><p className="text-[11px] text-muted-foreground">At least 8 characters, including a letter and a number.</p></div>
           {user && <div className="flex items-center justify-between"><Label>Active</Label><Switch checked={form.isActive} onCheckedChange={(c) => setForm({ ...form, isActive: c })} /></div>}
         </div>

@@ -25,6 +25,9 @@ const select = {
   isActive: true,
   lastLoginAt: true,
   createdAt: true,
+  address: true,
+  fatherName: true,
+  qualification: true,
 };
 
 const updateSchema = z.object({
@@ -35,6 +38,22 @@ const updateSchema = z.object({
   avatarColor: z.string().optional(),
   isActive: z.boolean().optional(),
   password: strongPassword.optional(),
+  address: z.string().optional().nullable(),
+  fatherName: z.string().optional().nullable(),
+  qualification: z.string().optional().nullable(),
+});
+
+const PAY_MODES = ["CASH", "BANK_TRANSFER", "UPI", "CHEQUE", "CARD"] as const;
+const salarySchema = z.object({
+  amount: z.coerce.number().min(0),
+  paidAt: z.union([z.string(), z.date()]),
+  forMonth: z.string().optional().nullable(),
+  mode: z.enum(PAY_MODES).default("CASH"),
+  notes: z.string().optional().nullable(),
+});
+const attendanceSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  status: z.enum(["PRESENT", "ABSENT"]),
 });
 
 /** List counselors/staff with live performance counters. */
@@ -71,6 +90,91 @@ usersRouter.get(
         orderBy: { name: "asc" },
       })
     );
+  })
+);
+
+/** Full profile of one team member: details, performance, salary, attendance. */
+usersRouter.get(
+  "/:id/profile",
+  validate({ params: zId }),
+  asyncHandler(async (req, res) => {
+    const id = req.params.id;
+    const monthStart = startOfMonth();
+    const [user, leadsGenerated, leadsAssigned, converted, admissionsThisMonth, followUpsList, salaries, attendance] = await Promise.all([
+      prisma.user.findUnique({ where: { id }, select }),
+      prisma.lead.count({ where: { createdById: id } }),
+      prisma.lead.count({ where: { assignedToId: id } }),
+      prisma.lead.count({ where: { assignedToId: id, status: "CONVERTED" } }),
+      prisma.admission.count({ where: { counselorId: id, admissionDate: { gte: monthStart } } }),
+      prisma.followUp.findMany({ where: { userId: id }, include: { lead: { select: { studentName: true, code: true } } }, orderBy: { scheduledAt: "desc" }, take: 100 }),
+      prisma.salaryPayment.findMany({ where: { userId: id }, orderBy: { paidAt: "desc" } }),
+      prisma.attendance.findMany({ where: { userId: id }, orderBy: { date: "desc" }, take: 120 }),
+    ]);
+    if (!user) return res.status(404).json({ error: { code: "NOT_FOUND", message: "Team member not found" } });
+
+    const conversion = leadsAssigned > 0 ? Math.round((converted / leadsAssigned) * 100) : 0;
+    const totalPaid = salaries.reduce((a, s) => a + s.amount, 0);
+    const presentDays = attendance.filter((a) => a.status === "PRESENT").length;
+    const absentDays = attendance.filter((a) => a.status === "ABSENT").length;
+
+    res.json({
+      user,
+      performance: {
+        leadsGenerated,
+        leadsAssigned,
+        converted,
+        conversion,
+        admissionsThisMonth,
+        followUpsDone: followUpsList.length,
+        followUps: followUpsList.map((f) => ({ id: f.id, date: f.scheduledAt, status: f.status, priority: f.priority, lead: f.lead?.studentName ?? "", code: f.lead?.code ?? "", notes: f.notes ?? "" })),
+      },
+      salaries,
+      salaryTotal: totalPaid,
+      attendance,
+      attendanceSummary: { present: presentDays, absent: absentDays },
+    });
+  })
+);
+
+/** Add a salary payment for a team member (admin). */
+usersRouter.post(
+  "/:id/salaries",
+  requireRole("ADMIN"),
+  validate({ params: zId, body: salarySchema }),
+  asyncHandler(async (req, res) => {
+    const b = req.body as z.infer<typeof salarySchema>;
+    const created = await prisma.salaryPayment.create({
+      data: { userId: req.params.id, amount: b.amount, paidAt: new Date(b.paidAt), forMonth: b.forMonth ?? null, mode: b.mode, notes: b.notes ?? null },
+    });
+    const u = await prisma.user.findUnique({ where: { id: req.params.id }, select: { name: true } });
+    await logAudit({ user: req.user!, action: "CREATE", entity: "Salary", entityId: created.id, label: `${u?.name ?? "Team"} • ₹${b.amount}` });
+    res.status(201).json(created);
+  })
+);
+
+usersRouter.delete(
+  "/salaries/:sid",
+  requireRole("ADMIN"),
+  asyncHandler(async (req, res) => {
+    await prisma.salaryPayment.delete({ where: { id: req.params.sid } });
+    await logAudit({ user: req.user!, action: "DELETE", entity: "Salary", entityId: req.params.sid, label: req.params.sid });
+    res.json({ ok: true });
+  })
+);
+
+/** Admin manually marks a team member present/absent for a date (upsert). */
+usersRouter.post(
+  "/:id/attendance",
+  requireRole("ADMIN"),
+  validate({ params: zId, body: attendanceSchema }),
+  asyncHandler(async (req, res) => {
+    const b = req.body as z.infer<typeof attendanceSchema>;
+    const row = await prisma.attendance.upsert({
+      where: { userId_date: { userId: req.params.id, date: b.date } },
+      update: { status: b.status, markedBy: req.user!.sub },
+      create: { userId: req.params.id, date: b.date, status: b.status, markedBy: req.user!.sub },
+    });
+    res.json(row);
   })
 );
 

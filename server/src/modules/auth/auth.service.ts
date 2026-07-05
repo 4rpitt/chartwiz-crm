@@ -61,6 +61,19 @@ export async function login(input: z.infer<typeof loginSchema>) {
 
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 
+  // Auto-mark today's attendance as present on login (don't override an admin's
+  // manual entry for the day; only create if there isn't one yet).
+  try {
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; // local YYYY-MM-DD
+    const existing = await prisma.attendance.findUnique({ where: { userId_date: { userId: user.id, date: today } } });
+    if (!existing) {
+      await prisma.attendance.create({ data: { userId: user.id, date: today, status: "PRESENT", markedBy: "SYSTEM" } });
+    }
+  } catch {
+    /* attendance is best-effort; never block login on it */
+  }
+
   const payload: JwtPayload = { sub: user.id, role: user.role, name: user.name, email: user.email };
   await logAudit({ user: payload, action: "LOGIN", entity: "Auth", entityId: user.id, label: `${user.name} signed in` });
   const token = signToken(payload);
@@ -78,6 +91,9 @@ export async function register(input: z.infer<typeof registerSchema>, actor?: Jw
       role: input.role,
       phone: input.phone,
       avatarColor: input.avatarColor ?? "#6366f1",
+      address: input.address ?? null,
+      fatherName: input.fatherName ?? null,
+      qualification: input.qualification ?? null,
     },
   });
   await logAudit({ user: actor ?? null, action: "CREATE", entity: "User", entityId: user.id, label: `${user.name} (${user.role})` });

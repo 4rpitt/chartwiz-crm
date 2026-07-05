@@ -22,6 +22,7 @@ const Tasks = lazy(() => import("@/pages/Tasks"));
 const FollowUps = lazy(() => import("@/pages/FollowUps"));
 const Analytics = lazy(() => import("@/pages/Analytics"));
 const Counselors = lazy(() => import("@/pages/Counselors"));
+const TeamMember = lazy(() => import("@/pages/TeamMember"));
 const Campaigns = lazy(() => import("@/pages/Campaigns"));
 const Reports = lazy(() => import("@/pages/Reports"));
 const Settings = lazy(() => import("@/pages/Settings"));
@@ -119,6 +120,7 @@ export default function App() {
         <Route path="/batches" element={<AdminRoute><Batches /></AdminRoute>} />
         <Route path="/analytics" element={<AdminRoute><Analytics /></AdminRoute>} />
         <Route path="/counselors" element={<AdminRoute><Counselors /></AdminRoute>} />
+        <Route path="/team/:id" element={<AdminRoute><TeamMember /></AdminRoute>} />
         <Route path="/campaigns" element={<AdminRoute><Campaigns /></AdminRoute>} />
         <Route path="/reports" element={<AdminRoute><Reports /></AdminRoute>} />
         <Route path="/activity-log" element={<AdminRoute><ActivityLog /></AdminRoute>} />

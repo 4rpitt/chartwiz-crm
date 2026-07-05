@@ -10,6 +10,9 @@ export interface User {
   isActive: boolean;
   lastLoginAt?: string | null;
   createdAt?: string;
+  address?: string | null;
+  fatherName?: string | null;
+  qualification?: string | null;
   stats?: { assigned: number; converted: number; conversion: number; admissionsThisMonth: number };
 }
 

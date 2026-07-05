@@ -29,6 +29,11 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
+  // ── Team member profile (HR details) ──────────────────────────────────
+  address       String?
+  fatherName    String?
+  qualification String?
+
   // Relations
   assignedLeads   Lead[]         @relation("LeadAssignee")
   createdLeads    Lead[]         @relation("LeadCreator")
@@ -41,9 +46,42 @@ model User {
   notifications   Notification[]
   noteEdits       NoteHistory[]
   auditLogs       AuditLog[]
+  salaries        SalaryPayment[]
+  attendance      Attendance[]
 
   @@index([role])
   @@index([isActive])
+}
+
+// Salary paid to a team member (log of each payout).
+model SalaryPayment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Int
+  paidAt    DateTime // when the salary was paid
+  forMonth  String?  // which month it is for, e.g. "2026-07"
+  mode      String   @default("CASH") // CASH | BANK_TRANSFER | UPI | CHEQUE | CARD
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([paidAt])
+}
+
+// Daily attendance for a team member. One row per user per day.
+model Attendance {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String   // "YYYY-MM-DD"
+  status    String   @default("PRESENT") // PRESENT | ABSENT
+  markedBy  String   @default("SYSTEM")  // "SYSTEM" (login) or an admin's user id
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@index([date])
 }
 
 // ───────────────────────────────────────────────────────────────────────────
