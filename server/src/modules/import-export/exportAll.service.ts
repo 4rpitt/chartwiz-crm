@@ -201,18 +201,36 @@ export async function buildFullWorkbook() {
  *  - "ChartWiz Data (Latest).xlsx"  → always the current data (overwritten)
  *  - dated snapshot per day          → history (last 30 kept)
  */
+// Windows-safe file name from a sheet name (e.g. "Follow-ups" -> "Follow-ups.xlsx").
+const safeFile = (name: string) => `${name.replace(/[\\/:*?"<>|]/g, "-")}.xlsx`;
+
 let writing = false;
 export async function writeDailyExcel(): Promise<string> {
   if (writing) return ""; // never run two exports at once (avoids blocking user actions)
   writing = true;
   try {
     if (!fs.existsSync(EXPORT_DIR)) fs.mkdirSync(EXPORT_DIR, { recursive: true });
-    const wb = await buildFullWorkbook();
+    const sheets = await gatherAllSheets();
+
+    // 1) One combined workbook with every table as a sheet.
+    const wb = buildWorkbook(sheets);
     const latest = path.join(EXPORT_DIR, LATEST_FILE);
-    const dated = path.join(EXPORT_DIR, `ChartWiz Data ${dayjs().format("YYYY-MM-DD")}.xlsx`);
     await wb.xlsx.writeFile(latest);
+
+    // 2) A separate Excel file for each table (Leads.xlsx, Students.xlsx,
+    //    Admissions.xlsx, Payments.xlsx, …) in a "Separate Files" subfolder.
+    const separateDir = path.join(EXPORT_DIR, "Separate Files");
+    if (!fs.existsSync(separateDir)) fs.mkdirSync(separateDir, { recursive: true });
+    for (const sheet of sheets) {
+      const single = buildWorkbook([sheet]);
+      await single.xlsx.writeFile(path.join(separateDir, safeFile(sheet.name)));
+    }
+
+    // 3) A dated snapshot of the combined workbook for history.
+    const dated = path.join(EXPORT_DIR, `ChartWiz Data ${dayjs().format("YYYY-MM-DD")}.xlsx`);
     await wb.xlsx.writeFile(dated);
-    logger.info(`Excel data written: ${LATEST_FILE}`);
+
+    logger.info(`Excel data written: ${LATEST_FILE} + ${sheets.length} separate table files`);
     return latest;
   } finally {
     writing = false;
