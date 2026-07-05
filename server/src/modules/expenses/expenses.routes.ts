@@ -31,9 +31,8 @@ const expenseSchema = z.object({
  *  - pending    : fees due this month that are still unpaid
  */
 async function monthSummary(start: Date, end: Date) {
-  const [paid, pendingRows, salaries, expenses] = await Promise.all([
+  const [paid, salaries, expenses] = await Promise.all([
     prisma.payment.findMany({ where: { status: "PAID", paidAt: { gte: start, lte: end } }, select: { amount: true } }),
-    prisma.payment.findMany({ where: { status: "PENDING" }, select: { amount: true, dueAt: true, createdAt: true } }),
     prisma.salaryPayment.findMany({ where: { paidAt: { gte: start, lte: end } }, include: { user: { select: { name: true } } }, orderBy: { paidAt: "desc" } }),
     prisma.expense.findMany({ where: { date: { gte: start, lte: end } }, orderBy: { date: "desc" } }),
   ]);
@@ -41,13 +40,27 @@ async function monthSummary(start: Date, end: Date) {
   const salaryTotal = salaries.reduce((a, s) => a + s.amount, 0);
   const expenseTotal = expenses.reduce((a, e) => a + e.amount, 0);
   const totalExpenses = salaryTotal + expenseTotal;
-  const pending = pendingRows
-    .filter((p) => {
-      const d = p.dueAt ?? p.createdAt;
-      return d >= start && d <= end;
+  return { collected, salaryTotal, expenseTotal, totalExpenses, profit: collected - totalExpenses, salaries, expenses };
+}
+
+/**
+ * Live outstanding student fees, computed the SAME way as the Payments page:
+ * per student, pending = net fee − amount actually paid. Returns the total and
+ * the list of students who still owe (largest first).
+ */
+async function computeDues() {
+  const students = await prisma.student.findMany({
+    include: { admission: { select: { netFee: true } }, course: { select: { name: true, color: true } }, payments: { select: { amount: true, status: true } } },
+  });
+  const list = students
+    .map((s) => {
+      const net = s.admission?.netFee ?? 0;
+      const paid = s.payments.filter((p) => p.status === "PAID").reduce((a, p) => a + p.amount, 0);
+      return { studentId: s.id, name: s.name, phone: s.phone, course: s.course?.name ?? "", netFee: net, paid, pending: Math.max(0, net - paid) };
     })
-    .reduce((a, p) => a + p.amount, 0);
-  return { collected, salaryTotal, expenseTotal, totalExpenses, profit: collected - totalExpenses, pending, salaries, expenses };
+    .filter((r) => r.pending > 0)
+    .sort((a, b) => b.pending - a.pending);
+  return { totalPending: list.reduce((a, r) => a + r.pending, 0), list };
 }
 
 /** Full breakdown for one month (defaults to the current month). */
@@ -57,7 +70,7 @@ expensesRouter.get(
     const monthStr = typeof req.query.month === "string" && /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : dayjs().format("YYYY-MM");
     const start = dayjs(`${monthStr}-01`).startOf("month").toDate();
     const end = dayjs(`${monthStr}-01`).endOf("month").toDate();
-    const s = await monthSummary(start, end);
+    const [s, dues] = await Promise.all([monthSummary(start, end), computeDues()]);
     res.json({
       month: monthStr,
       collected: s.collected,
@@ -65,7 +78,8 @@ expensesRouter.get(
       expenseTotal: s.expenseTotal,
       totalExpenses: s.totalExpenses,
       profit: s.profit,
-      pending: s.pending,
+      pending: dues.totalPending, // live outstanding student fees
+      dues: dues.list, // which students owe, and how much
       salaries: s.salaries.map((x) => ({ id: x.id, user: x.user?.name ?? "", amount: x.amount, paidAt: x.paidAt, mode: x.mode, forMonth: x.forMonth })),
       expenses: s.expenses,
     });
@@ -81,7 +95,7 @@ expensesRouter.get(
     const rows = await Promise.all(
       months.map(async (m) => {
         const s = await monthSummary(m.start, m.end);
-        return { month: m.key, label: m.label, collected: s.collected, expenses: s.totalExpenses, profit: s.profit, pending: s.pending };
+        return { month: m.key, label: m.label, collected: s.collected, expenses: s.totalExpenses, profit: s.profit };
       })
     );
     res.json(rows.reverse()); // newest first
