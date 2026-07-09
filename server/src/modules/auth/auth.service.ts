@@ -81,21 +81,31 @@ export async function login(input: z.infer<typeof loginSchema>) {
 }
 
 export async function register(input: z.infer<typeof registerSchema>, actor?: JwtPayload) {
-  const exists = await prisma.user.findUnique({ where: { email: input.email.toLowerCase() } });
-  if (exists) throw Conflict("A user with this email already exists");
-  const user = await prisma.user.create({
-    data: {
-      name: input.name,
-      email: input.email.toLowerCase(),
-      passwordHash: await hashPassword(input.password),
-      role: input.role,
-      phone: input.phone,
-      avatarColor: input.avatarColor ?? "#6366f1",
-      address: input.address ?? null,
-      fatherName: input.fatherName ?? null,
-      qualification: input.qualification ?? null,
-    },
-  });
+  const email = input.email.toLowerCase();
+  const passwordHash = await hashPassword(input.password);
+  const data = {
+    name: input.name,
+    passwordHash,
+    role: input.role,
+    phone: input.phone,
+    avatarColor: input.avatarColor ?? "#6366f1",
+    address: input.address ?? null,
+    fatherName: input.fatherName ?? null,
+    qualification: input.qualification ?? null,
+  };
+
+  const exists = await prisma.user.findUnique({ where: { email } });
+  if (exists) {
+    // An active account with this email genuinely exists → block.
+    if (exists.isActive) throw Conflict("A user with this email already exists");
+    // A previously-deleted (deactivated) account holds this email. Reuse it with
+    // the new details so the email can be re-added and their history stays linked.
+    const revived = await prisma.user.update({ where: { id: exists.id }, data: { ...data, isActive: true } });
+    await logAudit({ user: actor ?? null, action: "CREATE", entity: "User", entityId: revived.id, label: `${revived.name} (${revived.role})`, meta: { revived: true } });
+    return publicUser(revived);
+  }
+
+  const user = await prisma.user.create({ data: { ...data, email } });
   await logAudit({ user: actor ?? null, action: "CREATE", entity: "User", entityId: user.id, label: `${user.name} (${user.role})` });
   return publicUser(user);
 }

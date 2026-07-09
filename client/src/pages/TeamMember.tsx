@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, IndianRupee, CalendarCheck, Target, UserPlus, Trophy, CheckSquare, Plus, Trash2, Check, X } from "lucide-react";
+import { ArrowLeft, IndianRupee, CalendarCheck, Target, UserPlus, Trophy, CheckSquare, Plus, Trash2, Check, X, KeyRound, Eye, EyeOff } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { api, errMessage } from "@/lib/api";
 import { currency } from "@/lib/format";
@@ -41,6 +42,7 @@ export default function TeamMember() {
     enabled: !!id,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["team-member", id] });
+  const [pwOpen, setPwOpen] = useState(false);
 
   if (isLoading || !data) {
     return (
@@ -72,8 +74,11 @@ export default function TeamMember() {
               <p className="mt-0.5 text-sm text-muted-foreground">{user.email} {user.phone ? `• ${user.phone}` : ""}</p>
             </div>
           </div>
+          <Button variant="outline" onClick={() => setPwOpen(true)}><KeyRound className="h-4 w-4" /> Change Password</Button>
         </CardContent>
       </Card>
+
+      <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} userId={id!} name={user.name} />
 
       <div className="mb-5 grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard index={0} label="Leads Generated" value={performance.leadsGenerated} icon={UserPlus} tone="primary" />
@@ -134,6 +139,54 @@ export default function TeamMember() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+function ChangePasswordDialog({ open, onOpenChange, userId, name }: { open: boolean; onOpenChange: (o: boolean) => void; userId: string; name: string }) {
+  const [pw, setPw] = useState("");
+  const [show, setShow] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) {
+      return toast.error("Password must be at least 8 characters with a letter and a number");
+    }
+    setSaving(true);
+    try {
+      await api.patch(`/users/${userId}`, { password: pw });
+      toast.success("Password changed — share it with the team member");
+      setPw("");
+      onOpenChange(false);
+    } catch (e) {
+      toast.error(errMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setPw(""); setShow(false); } }}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Change password — {name}</DialogTitle>
+          <DialogDescription>Set a new password for this team member and tell them the new one. (Existing passwords are encrypted and can't be shown.)</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label>New Password</Label>
+          <div className="relative">
+            <Input type={show ? "text" : "password"} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Min 8, a letter & a number" className="pr-9" />
+            <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Tip: turn on the eye icon so you can note the password down.</p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button onClick={submit} disabled={saving}>{saving ? "Saving…" : "Change Password"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
