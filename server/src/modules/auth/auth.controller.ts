@@ -20,3 +20,8 @@ export async function changePassword(req: Request, res: Response) {
   const result = await service.changePassword(req.user!.sub, req.body);
   res.json(result);
 }
+
+export async function changeLogin(req: Request, res: Response) {
+  const result = await service.changeLogin(req.user!, req.body);
+  res.json(result);
+}

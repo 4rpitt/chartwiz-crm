@@ -5,7 +5,12 @@ import { BadRequest, Conflict, NotFound, Unauthorized } from "../../lib/errors.j
 import { logAudit } from "../../utils/audit.js";
 import type { JwtPayload } from "../../lib/jwt.js";
 import type { z } from "zod";
-import type { loginSchema, registerSchema, changePasswordSchema } from "./auth.schema.js";
+import type {
+  loginSchema,
+  registerSchema,
+  changePasswordSchema,
+  changeLoginSchema,
+} from "./auth.schema.js";
 
 function publicUser(u: {
   id: string;
@@ -114,6 +119,54 @@ export async function me(userId: string) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) throw NotFound("User not found");
   return publicUser(user);
+}
+
+/**
+ * Changes the email and/or password of the signed-in user's OWN account.
+ *
+ * Scoped to the caller's own account by taking the id from the verified token, so
+ * this cannot be pointed at anyone else. The current password is required because
+ * this changes how the account signs in — an unattended, still-signed-in browser
+ * must not be enough to take an account over.
+ */
+export async function changeLogin(actor: JwtPayload, input: z.infer<typeof changeLoginSchema>) {
+  const userId = actor.sub;
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw NotFound("User not found");
+
+  const ok = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!ok) throw BadRequest("Current password is incorrect");
+
+  const newEmail = input.newEmail && input.newEmail !== user.email ? input.newEmail : undefined;
+  if (newEmail) {
+    const taken = await prisma.user.findUnique({ where: { email: newEmail } });
+    if (taken) throw Conflict("That email is already used by another account");
+  }
+
+  if (!newEmail && !input.newPassword) return { ok: true, email: user.email, changed: [] as string[] };
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      ...(newEmail ? { email: newEmail } : {}),
+      ...(input.newPassword ? { passwordHash: await hashPassword(input.newPassword) } : {}),
+    },
+  });
+
+  const changed = [newEmail ? "email" : null, input.newPassword ? "password" : null].filter(
+    Boolean
+  ) as string[];
+
+  await logAudit({
+    user: actor,
+    action: "UPDATE",
+    entity: "User",
+    entityId: userId,
+    // Record which fields moved, never the values themselves.
+    label: `Changed own sign-in ${changed.join(" and ")}`,
+  });
+
+  return { ok: true, email: updated.email, changed };
 }
 
 export async function changePassword(

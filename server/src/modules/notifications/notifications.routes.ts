@@ -3,9 +3,26 @@ import { asyncHandler } from "../../middleware/asyncHandler.js";
 import { authenticate } from "../../middleware/auth.js";
 import { prisma } from "../../config/prisma.js";
 import { startOfToday, endOfToday, daysFromNow } from "../../utils/dates.js";
+import { usesDefaultPassword } from "../auth/defaultPassword.js";
 
 export const notificationsRouter = Router();
 notificationsRouter.use(authenticate);
+
+/** One entry in the live feed. Stated explicitly so new kinds can be added freely. */
+interface NotificationItem {
+  id: string;
+  type:
+    | "FOLLOWUP_OVERDUE"
+    | "FOLLOWUP_TODAY"
+    | "NEW_LEAD"
+    | "PENDING_PAYMENT"
+    | "UPCOMING_ADMISSION"
+    | "SECURITY_WEAK_PASSWORD";
+  title: string;
+  body: string;
+  link: string;
+  at: Date | null;
+}
 
 /**
  * Computes a live notification feed from current data so it is always accurate without a
@@ -51,7 +68,7 @@ notificationsRouter.get(
       }),
     ]);
 
-    const items = [
+    const items: NotificationItem[] = [
       ...overdueFu.map((f) => ({
         id: `ovf-${f.id}`,
         type: "FOLLOWUP_OVERDUE" as const,
@@ -94,6 +111,25 @@ notificationsRouter.get(
       })),
     ].sort((a, b) => (a.at && b.at ? new Date(a.at).getTime() - new Date(b.at).getTime() : 0));
 
+    // Nudge anyone still signing in with a password that shipped with the app. Every
+    // device on the office Wi-Fi can reach this, so a guessable password is an open
+    // door. Pinned to the top — it outranks a follow-up reminder.
+    const me = await prisma.user.findUnique({
+      where: { id: req.user!.sub },
+      select: { passwordHash: true },
+    });
+    const weakPassword = me ? await usesDefaultPassword(me.passwordHash) : false;
+    if (weakPassword) {
+      items.unshift({
+        id: "sec-default-password",
+        type: "SECURITY_WEAK_PASSWORD" as const,
+        title: "Change your password",
+        body: "You are still using a default password. Anyone on the office Wi-Fi could guess it.",
+        link: "/settings",
+        at: new Date(),
+      });
+    }
+
     res.json({
       count: items.length,
       groups: {
@@ -102,6 +138,7 @@ notificationsRouter.get(
         newLeads: newLeads.length,
         pendingPayments: pendingPayments.length,
         upcomingAdmissions: upcomingAdmissions.length,
+        weakPassword: weakPassword ? 1 : 0,
       },
       items,
     });

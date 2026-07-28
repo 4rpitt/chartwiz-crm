@@ -29,13 +29,14 @@ export default function Settings() {
           <TabsTrigger value="institute"><Building2 /> Institute</TabsTrigger>
           {isAdmin && <TabsTrigger value="sources"><Tags /> Lead Sources</TabsTrigger>}
           {isAdmin && <TabsTrigger value="database"><Database /> Database & Backup</TabsTrigger>}
-          {!authDisabled && isAdmin && <TabsTrigger value="security"><KeyRound /> Security</TabsTrigger>}
+          {/* Everyone manages their own sign-in details, not just the admin. */}
+          {!authDisabled && <TabsTrigger value="security"><KeyRound /> Sign-in</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="institute"><InstituteSettings readOnly={!isAdmin} /></TabsContent>
         {isAdmin && <TabsContent value="sources"><SourcesSettings /></TabsContent>}
         {isAdmin && <TabsContent value="database"><DatabaseSettings /></TabsContent>}
-        {!authDisabled && isAdmin && <TabsContent value="security"><SecuritySettings /></TabsContent>}
+        {!authDisabled && <TabsContent value="security"><SecuritySettings /></TabsContent>}
       </Tabs>
     </div>
   );
@@ -284,33 +285,100 @@ function DatabaseSettings() {
   );
 }
 
+/**
+ * Change the email and/or password you sign in with.
+ *
+ * Both live in one form because they are the same decision — "how do I get in" —
+ * and the admin often needs to move off the setup email and its default password
+ * at the same moment.
+ */
 function SecuritySettings() {
+  const { user, setUser } = useAuth();
+  const [email, setEmail] = useState(user?.email ?? "");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const emailChanged = email.trim().toLowerCase() !== (user?.email ?? "").toLowerCase();
+  const wantsNewPassword = next.length > 0 || confirm.length > 0;
 
   const submit = async () => {
-    if (next.length < 8 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next)) {
-      return toast.error("Password must be at least 8 characters with a letter and a number");
+    if (!emailChanged && !wantsNewPassword) {
+      return toast.error("Change your email or your password first");
     }
-    if (next !== confirm) return toast.error("Passwords do not match");
+    if (emailChanged && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return toast.error("Enter a valid email address");
+    }
+    if (wantsNewPassword) {
+      if (next.length < 8 || !/[A-Za-z]/.test(next) || !/[0-9]/.test(next)) {
+        return toast.error("Password must be at least 8 characters with a letter and a number");
+      }
+      if (next !== confirm) return toast.error("Passwords do not match");
+    }
+    if (!current) return toast.error("Enter your current password to confirm");
+
+    setSaving(true);
     try {
-      await api.post("/auth/change-password", { currentPassword: current, newPassword: next });
-      toast.success("Password changed");
+      const { data } = await api.post("/auth/change-login", {
+        currentPassword: current,
+        ...(emailChanged ? { newEmail: email.trim().toLowerCase() } : {}),
+        ...(wantsNewPassword ? { newPassword: next } : {}),
+      });
+      // Keep the header/profile in step with the new email without a reload.
+      if (user && data?.email) setUser({ ...user, email: data.email });
+      toast.success(
+        emailChanged && wantsNewPassword
+          ? "Email and password updated"
+          : emailChanged
+            ? "Email updated — sign in with it next time"
+            : "Password changed"
+      );
       setCurrent(""); setNext(""); setConfirm("");
     } catch (e) {
       toast.error(errMessage(e));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <Card className="max-w-md">
-      <CardHeader><CardTitle className="text-base">Change Password</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle className="text-base">Sign-in Details</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          The email and password you use to sign in. Changing either signs you out of
+          your other devices.
+        </p>
+      </CardHeader>
       <CardContent className="space-y-4">
-        <div className="space-y-1.5"><Label>Current Password</Label><Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} /></div>
-        <div className="space-y-1.5"><Label>New Password</Label><Input type="password" value={next} onChange={(e) => setNext(e.target.value)} /><p className="text-[11px] text-muted-foreground">At least 8 characters, including a letter and a number.</p></div>
-        <div className="space-y-1.5"><Label>Confirm New Password</Label><Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></div>
-        <Button onClick={submit}><KeyRound className="h-4 w-4" /> Update Password</Button>
+        <div className="space-y-1.5">
+          <Label>Email (your username)</Label>
+          <Input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>New Password <span className="text-muted-foreground">(leave blank to keep)</span></Label>
+          <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          <p className="text-[11px] text-muted-foreground">At least 8 characters, including a letter and a number.</p>
+        </div>
+
+        {wantsNewPassword && (
+          <div className="space-y-1.5">
+            <Label>Confirm New Password</Label>
+            <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          </div>
+        )}
+
+        <div className="space-y-1.5 border-t pt-4">
+          <Label>Current Password</Label>
+          <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <p className="text-[11px] text-muted-foreground">Required to confirm it is really you.</p>
+        </div>
+
+        <Button onClick={submit} disabled={saving}>
+          <KeyRound className="h-4 w-4" /> {saving ? "Saving…" : "Save Sign-in Details"}
+        </Button>
       </CardContent>
     </Card>
   );

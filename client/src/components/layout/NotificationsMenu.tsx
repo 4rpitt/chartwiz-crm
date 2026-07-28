@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Bell, AlertCircle, CalendarClock, UserPlus, Wallet, GraduationCap } from "lucide-react";
+import { Bell, AlertCircle, CalendarClock, UserPlus, Wallet, GraduationCap, ShieldAlert } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { useNotifications } from "@/hooks/useData";
@@ -12,6 +12,7 @@ const ICONS: Record<string, typeof Bell> = {
   NEW_LEAD: UserPlus,
   PENDING_PAYMENT: Wallet,
   UPCOMING_ADMISSION: GraduationCap,
+  SECURITY_WEAK_PASSWORD: ShieldAlert,
 };
 
 const COLORS: Record<string, string> = {
@@ -20,6 +21,7 @@ const COLORS: Record<string, string> = {
   NEW_LEAD: "text-blue-600 bg-blue-100 dark:bg-blue-950",
   PENDING_PAYMENT: "text-fuchsia-600 bg-fuchsia-100 dark:bg-fuchsia-950",
   UPCOMING_ADMISSION: "text-green-600 bg-green-100 dark:bg-green-950",
+  SECURITY_WEAK_PASSWORD: "text-red-600 bg-red-100 dark:bg-red-950",
 };
 
 export function NotificationsMenu() {
