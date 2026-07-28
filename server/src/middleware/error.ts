@@ -35,11 +35,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
 
   logger.error(err);
-  const message =
-    process.env.NODE_ENV === "production"
-      ? "Internal server error"
-      : err instanceof Error
-        ? err.message
-        : "Unknown error";
+  // Fail safe: only an explicit development run reveals internals. Anything else —
+  // including an unset NODE_ENV — gets the generic message, so a misconfigured install
+  // never leaks schema names, file paths or query internals to the LAN.
+  const isDev = process.env.NODE_ENV === "development";
+  const message = isDev
+    ? err instanceof Error
+      ? err.message
+      : "Unknown error"
+    : "Internal server error";
   res.status(500).json({ error: { code: "INTERNAL", message } });
 }

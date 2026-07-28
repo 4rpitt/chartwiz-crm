@@ -39,10 +39,28 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   const token =
     header?.startsWith("Bearer ") ? header.slice(7) : (req.cookies?.token as string | undefined);
   if (!token) return next(Unauthorized("Authentication token missing"));
+
+  let claims: JwtPayload;
   try {
-    req.user = verifyToken(token);
-    next();
+    claims = verifyToken(token);
   } catch {
-    next(Unauthorized("Invalid or expired token"));
+    return next(Unauthorized("Invalid or expired token"));
   }
+
+  // A valid signature only proves we issued the token — not that this person is still
+  // allowed in. Removing a staff member sets isActive=false, so without this check they
+  // would keep full access from their own device until the token expired (up to
+  // JWT_EXPIRES_IN, currently 7 days). Re-reading the account also makes a role change
+  // take effect on the next request rather than a week later.
+  const account = await prisma.user.findUnique({
+    where: { id: claims.sub },
+    select: { id: true, role: true, name: true, email: true, isActive: true },
+  });
+  if (!account || !account.isActive) {
+    return next(Unauthorized("This account no longer has access. Ask the admin to re-enable it."));
+  }
+
+  // The database is the authority on role/name/email, not the token.
+  req.user = { sub: account.id, role: account.role, name: account.name, email: account.email };
+  next();
 }
