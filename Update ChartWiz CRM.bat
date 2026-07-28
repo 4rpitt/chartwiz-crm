@@ -30,9 +30,19 @@ if exist "server\prisma\dev.db" (
 echo [2/5] Downloading the latest version...
 git pull
 if errorlevel 1 (
+  REM npm rewrites package-lock.json during an install, which makes git refuse to
+  REM pull ("local changes would be overwritten") and aborts the whole update.
+  REM Program files are safe to discard - they are restored by the pull. Your
+  REM database and backups are gitignored, so they are never touched here.
+  echo       Tidying local file changes and retrying...
+  git checkout -- . >nul 2>nul
+  git pull
+)
+if errorlevel 1 (
   echo.
-  echo [!] Could not download updates. Make sure Git is installed
-  echo     and this folder was set up with "git clone".
+  echo [!] Could not download updates.
+  echo     Check the internet connection, and that this folder
+  echo     was set up with "git clone".
   if not "%~1"=="silent" pause
   exit /b 1
 )

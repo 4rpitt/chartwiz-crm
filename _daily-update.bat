@@ -29,5 +29,19 @@ if /i "%LOCAL%"=="%REMOTE%" (
 
 echo [%date% %time%] Update available - updating now... >> daily-update-log.txt
 call "Update ChartWiz CRM.bat" silent
-echo [%date% %time%] Update finished. >> daily-update-log.txt
+
+REM This runs hidden, so a failed update is invisible and can leave the app
+REM unbuildable - which shows up later as "ChartWiz will not open". Record what
+REM actually happened instead of always claiming success.
+if errorlevel 1 (
+  echo [%date% %time%] UPDATE FAILED - see update-log.txt. App may not start; run "Fix ChartWiz.bat". >> daily-update-log.txt
+  echo The automatic update on %date% at %time% did not finish.> "UPDATE-FAILED-README.txt"
+  echo.>> "UPDATE-FAILED-README.txt"
+  echo Double-click "Fix ChartWiz.bat" to repair the app.>> "UPDATE-FAILED-README.txt"
+  echo Your leads, students and payments are safe.>> "UPDATE-FAILED-README.txt"
+  exit /b 1
+)
+
+if exist "UPDATE-FAILED-README.txt" del "UPDATE-FAILED-README.txt" >nul 2>nul
+echo [%date% %time%] Update finished successfully. >> daily-update-log.txt
 exit /b 0
