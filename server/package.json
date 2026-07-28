@@ -15,6 +15,7 @@
     "db:reset": "prisma db push --force-reset && tsx src/lib/seed.ts",
     "set-password": "tsx src/scripts/setPassword.ts",
     "set-login": "tsx src/scripts/setLogin.ts",
+    "list-users": "tsx src/scripts/listUsers.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

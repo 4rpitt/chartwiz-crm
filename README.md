@@ -94,11 +94,17 @@ Access is controlled entirely by the admin:
   the next request, not whenever their token happens to expire.
 - Changing someone's role also applies immediately.
 
-> **First sign-in:** the seed creates one admin (`admin@institute.com`). Change its password
-> right away under Settings → Change Password. If nobody knows it, reset from a terminal:
+> **Changing a sign-in email or password:** double-click **`Change Admin Login.bat`**. It
+> lists the accounts, asks which one to change, and takes a new email and/or password
+> (the password is typed hidden). Use it when someone is locked out, or to move the admin
+> onto a different email address — the in-app change needs the current password, and the
+> UI cannot change an email at all.
+>
+> From a terminal the same thing is:
 >
 > ```bash
-> npm run set-password --workspace server -- admin@institute.com "a-strong-password"
+> npm run list-users --workspace server
+> npm run set-login --workspace server -- <current-email> --email <new> --password <new>
 > ```
 
 > **Security keys are per-computer.** On first start each install generates its own
