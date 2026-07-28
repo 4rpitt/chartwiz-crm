@@ -14,8 +14,11 @@ echo ============================================================
 echo.
 
 REM --- Stop the running app so files can be rebuilt and the port is free ---
+REM Only the process holding ChartWiz's port is stopped. Killing every node.exe would
+REM also close unrelated Node programs that happen to be running on this PC.
 echo [1/5] Stopping ChartWiz if it is running...
-taskkill /F /IM node.exe >nul 2>nul
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr ":4000 "') do taskkill /F /PID %%a >nul 2>nul
+timeout /t 2 >nul
 
 REM --- Safety backup of the database before anything changes ---
 if exist "server\prisma\dev.db" (
