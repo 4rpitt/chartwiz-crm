@@ -46,6 +46,22 @@ function writeStaffLink(staffUrl: string | null): void {
 }
 
 async function bootstrap() {
+  if (env.AUTH_DISABLED_REFUSED) {
+    logger.warn(
+      `AUTH_DISABLED=true was ignored: the app is reachable on the network (HOST=${env.HOST}), ` +
+        "and no-login mode would give admin rights to anyone who can open the address. " +
+        "Everyone signs in with their email and password. To run without login, set HOST=127.0.0.1."
+    );
+  }
+
+  if (env.JWT_SECRET_ROTATED) {
+    logger.warn(
+      env.JWT_SECRET_PERSISTED
+        ? "This computer was using the shared example security key. A unique one was generated and saved — everyone needs to sign in once more."
+        : "Generated a temporary security key because server/.env could not be written. Everyone will be signed out on every restart until that file is writable."
+    );
+  }
+
   await enableWal();
 
   // Verify DB connectivity at startup (the schema is pushed by `db:init`).
@@ -60,7 +76,7 @@ async function bootstrap() {
   const ip = lanIp();
   const staffUrl = ip ? `http://${ip}:${env.PORT}` : null;
   const app = createApp();
-  const server = app.listen(env.PORT, "0.0.0.0", () => {
+  const server = app.listen(env.PORT, env.HOST, () => {
     logger.info(`ChartWiz CRM ready → ${url}`);
     if (staffUrl) logger.info(`Staff on the same network → ${staffUrl}`);
     writeStaffLink(staffUrl);

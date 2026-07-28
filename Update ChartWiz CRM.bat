@@ -14,8 +14,11 @@ echo ============================================================
 echo.
 
 REM --- Stop the running app so files can be rebuilt and the port is free ---
+REM Only the process holding ChartWiz's port is stopped. Killing every node.exe would
+REM also close unrelated Node programs that happen to be running on this PC.
 echo [1/5] Stopping ChartWiz if it is running...
-taskkill /F /IM node.exe >nul 2>nul
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr ":4000 "') do taskkill /F /PID %%a >nul 2>nul
+timeout /t 2 >nul
 
 REM --- Safety backup of the database before anything changes ---
 if exist "server\prisma\dev.db" (
@@ -27,9 +30,19 @@ if exist "server\prisma\dev.db" (
 echo [2/5] Downloading the latest version...
 git pull
 if errorlevel 1 (
+  REM npm rewrites package-lock.json during an install, which makes git refuse to
+  REM pull ("local changes would be overwritten") and aborts the whole update.
+  REM Program files are safe to discard - they are restored by the pull. Your
+  REM database and backups are gitignored, so they are never touched here.
+  echo       Tidying local file changes and retrying...
+  git checkout -- . >nul 2>nul
+  git pull
+)
+if errorlevel 1 (
   echo.
-  echo [!] Could not download updates. Make sure Git is installed
-  echo     and this folder was set up with "git clone".
+  echo [!] Could not download updates.
+  echo     Check the internet connection, and that this folder
+  echo     was set up with "git clone".
   if not "%~1"=="silent" pause
   exit /b 1
 )

@@ -37,3 +37,6 @@ server/exports/
 # runtime
 .launch.lock
 update-log.txt
+daily-update-log.txt
+repair-log.txt
+UPDATE-FAILED-README.txt

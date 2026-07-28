@@ -23,7 +23,29 @@ export function createApp() {
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: "cross-origin" },
-      contentSecurityPolicy: false, // single-origin desktop app; CSP not needed
+      // Staff reach this over the LAN, so a stolen sign-in token is a real risk rather
+      // than a theoretical one. CSP is what stops injected script (say, from an imported
+      // spreadsheet or a pasted lead note) reading localStorage and sending it onward.
+      //
+      // 'unsafe-inline' is needed for styles only — Radix, framer-motion and Sonner all
+      // set inline style attributes. Scripts stay locked to same-origin bundles.
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", "data:", "blob:"], // QR codes and charts render to data URIs
+          fontSrc: ["'self'", "data:"],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+        },
+      },
+      // Served over plain http on a LAN — HSTS would wrongly pin the browser to https.
+      hsts: false,
     })
   );
   app.use(

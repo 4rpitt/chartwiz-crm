@@ -30,3 +30,18 @@ export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: strongPassword,
 });
+
+/**
+ * Changing your own sign-in details. Either field may be sent alone, so the admin can
+ * move to a new email address without also having to pick a new password.
+ * The current password is always required — this changes how someone signs in.
+ */
+export const changeLoginSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newEmail: z.string().trim().toLowerCase().email("Enter a valid email address").optional(),
+    newPassword: strongPassword.optional(),
+  })
+  .refine((v) => v.newEmail !== undefined || v.newPassword !== undefined, {
+    message: "Provide a new email, a new password, or both",
+  });

@@ -71,6 +71,17 @@ TO STOP THE APP
 * To fully stop it in the background: double-click  Stop CRM.bat
 
 
+IF THE APP DOES NOT OPEN
+------------------------------------------------------------
+* Double-click  Fix ChartWiz.bat
+  It checks what is wrong, repairs the app, and then starts it
+  in a VISIBLE window so any error can actually be read.
+* Your leads, students and payments are NOT affected. A backup
+  is taken before anything is repaired.
+* If it still will not start, send the file  repair-log.txt
+  (created in this folder) to whoever looks after ChartWiz.
+
+
 GOOD TO KNOW
 ------------------------------------------------------------
 * All data lives on the main PC (file: server\prisma\dev.db).

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { prisma } from "../../config/prisma.js";
+import { env } from "../../config/env.js";
 import { logger } from "../../lib/logger.js";
 import { dayjs } from "../../utils/dates.js";
 
@@ -33,7 +34,26 @@ export async function createBackup(label = "manual"): Promise<BackupFile> {
   fs.copyFileSync(DB_PATH, dest);
   const stat = fs.statSync(dest);
   logger.info(`Backup created: ${name} (${stat.size} bytes)`);
+  mirrorBackup(dest, name);
   return { name, size: stat.size, createdAt: new Date().toISOString() };
+}
+
+/**
+ * Copies a finished backup to BACKUP_MIRROR_DIR when configured. Backups that only
+ * ever live on this PC's disk die with that disk, so this is the difference between
+ * a hardware failure being an afternoon and being the whole institute's records.
+ * Best-effort by design: a missing USB stick must never fail the real backup.
+ */
+function mirrorBackup(sourcePath: string, name: string): void {
+  const mirror = env.BACKUP_MIRROR_DIR;
+  if (!mirror) return;
+  try {
+    if (!fs.existsSync(mirror)) fs.mkdirSync(mirror, { recursive: true });
+    fs.copyFileSync(sourcePath, path.join(mirror, name));
+    logger.info(`Backup mirrored to ${mirror}`);
+  } catch (err) {
+    logger.warn(`Could not mirror backup to ${mirror} — the local copy is still safe.`, err);
+  }
 }
 
 export function listBackups(): BackupFile[] {
