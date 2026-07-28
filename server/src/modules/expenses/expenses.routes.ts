@@ -7,6 +7,7 @@ import { validate } from "../../middleware/validate.js";
 import { prisma } from "../../config/prisma.js";
 import { logAudit } from "../../utils/audit.js";
 import { dayjs, lastNMonths } from "../../utils/dates.js";
+import { computeProfit, studentPending, sumAmounts, sumPaid } from "./finance.js";
 
 export const expensesRouter = Router();
 // Finances are admin-only.
@@ -36,11 +37,12 @@ async function monthSummary(start: Date, end: Date) {
     prisma.salaryPayment.findMany({ where: { paidAt: { gte: start, lte: end } }, include: { user: { select: { name: true } } }, orderBy: { paidAt: "desc" } }),
     prisma.expense.findMany({ where: { date: { gte: start, lte: end } }, orderBy: { date: "desc" } }),
   ]);
-  const collected = paid.reduce((a, p) => a + p.amount, 0);
-  const salaryTotal = salaries.reduce((a, s) => a + s.amount, 0);
-  const expenseTotal = expenses.reduce((a, e) => a + e.amount, 0);
-  const totalExpenses = salaryTotal + expenseTotal;
-  return { collected, salaryTotal, expenseTotal, totalExpenses, profit: collected - totalExpenses, salaries, expenses };
+  // `paid` is already restricted to status PAID by the query above.
+  const collected = sumAmounts(paid);
+  const salaryTotal = sumAmounts(salaries);
+  const expenseTotal = sumAmounts(expenses);
+  const { totalExpenses, profit } = computeProfit(collected, salaryTotal, expenseTotal);
+  return { collected, salaryTotal, expenseTotal, totalExpenses, profit, salaries, expenses };
 }
 
 /**
@@ -55,12 +57,19 @@ async function computeDues() {
   const list = students
     .map((s) => {
       const net = s.admission?.netFee ?? 0;
-      const paid = s.payments.filter((p) => p.status === "PAID").reduce((a, p) => a + p.amount, 0);
-      return { studentId: s.id, name: s.name, phone: s.phone, course: s.course?.name ?? "", netFee: net, paid, pending: Math.max(0, net - paid) };
+      return {
+        studentId: s.id,
+        name: s.name,
+        phone: s.phone,
+        course: s.course?.name ?? "",
+        netFee: net,
+        paid: sumPaid(s.payments),
+        pending: studentPending(net, s.payments),
+      };
     })
     .filter((r) => r.pending > 0)
     .sort((a, b) => b.pending - a.pending);
-  return { totalPending: list.reduce((a, r) => a + r.pending, 0), list };
+  return { totalPending: sumAmounts(list.map((r) => ({ amount: r.pending }))), list };
 }
 
 /** Full breakdown for one month (defaults to the current month). */
