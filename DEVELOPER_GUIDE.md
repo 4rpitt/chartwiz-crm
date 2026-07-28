@@ -136,8 +136,13 @@ To change a feature, open the files on its row.
 
 ## 5. Conventions (keep the code consistent)
 
-- **Money is stored as whole rupees (integers).** Format for display with
-  `currency()` / `compactCurrency()` from `client/src/lib/format.ts`.
+- **Money is stored as `Float` rupees** (`fee`, `netFee`, `discount`, `amount`), and is
+  whole rupees in practice. Do the arithmetic with the helpers in
+  `server/src/modules/expenses/finance.ts` (`money()`, `sumPaid()`, `studentPending()`,
+  `computeProfit()`) rather than raw `+`/`-`: they round each total once, so repeated
+  addition cannot drift (`0.1 + 0.2` showing as `0.30000000000000004`) and a fully-paid
+  student settles to exactly zero. Those rules are covered by `finance.test.ts`.
+  Format for display with `currency()` / `compactCurrency()` from `client/src/lib/format.ts`.
 - **Dates:** helpers in `server/src/utils/dates.ts` and `client/src/lib/format.ts`.
 - **Every API body is validated with Zod** before it touches the database.
 - **Save buttons disable while saving** (`disabled={mutation.isPending}`) to
@@ -145,6 +150,12 @@ To change a feature, open the files on its row.
 - **Deletes ask twice** via `confirmTwice()` (`client/src/lib/confirm.ts`).
 - **Admin‑only finances/HR:** expenses, salaries and team profiles are gated
   by `requireRole("ADMIN")` on the server and `<AdminRoute>` on the client.
+- **Every request re-checks the account.** `middleware/auth.ts` verifies the token *and*
+  reloads the user, so deactivating someone (or changing their role) takes effect on their
+  next request instead of whenever the token expires. Role and name come from the database,
+  never from the token body.
+- **Tests:** `npm test --workspace server` (vitest, files are `src/**/*.test.ts`). Money
+  rules and access-control config are covered; add cases there when you touch either.
 
 ---
 

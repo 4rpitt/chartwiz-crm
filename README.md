@@ -58,8 +58,9 @@ This is how the institute runs it day-to-day:
    silently and opens **http://localhost:4000** straight to the dashboard.
 3. To stop the background server: double-click **`Stop CRM.bat`**.
 
-There is **no login screen** — the app runs as a single user (the admin). See
-[`START HERE.txt`](START%20HERE.txt) for the client-facing instructions.
+**Everyone signs in with their own email and password.** The admin creates each staff
+account (Team → Add member); there is no self-signup, so only people the admin has added
+can get in. See [`START HERE.txt`](START%20HERE.txt) for the client-facing instructions.
 
 > Single-window app: the API process also serves the UI, so it's one click → one URL.
 > The server auto-opens the browser, and a second launch just re-opens the existing one.
@@ -79,15 +80,34 @@ npm start                           # one process: serves API + UI at :4000
 # open http://localhost:4000
 ```
 
-> **Login mode:** `AUTH_DISABLED=true` (default) means no password — ideal for a single
-> staff laptop. To re-enable multi-user logins, set `AUTH_DISABLED=false` in `server/.env`
-> and restart; the login screen and roles below come back. Seeded accounts:
+### Staff access over the office Wi-Fi
+
+The server listens on the whole network, so staff can use the app from their own laptop
+or phone while on the **same Wi-Fi** — the address is written to
+`ChartWiz - Staff Link.txt` each time the app starts (e.g. `http://192.168.1.6:4000`).
+
+Access is controlled entirely by the admin:
+
+- The admin creates each account under **Team → Add member** (email + password + role).
+- **There is no self-signup.** Someone without an account cannot get in, even on the Wi-Fi.
+- Removing a member takes effect **immediately** — their existing session stops working on
+  the next request, not whenever their token happens to expire.
+- Changing someone's role also applies immediately.
+
+> **First sign-in:** the seed creates one admin (`admin@institute.com`). Change its password
+> right away under Settings → Change Password. If nobody knows it, reset from a terminal:
 >
-> | Role | Email | Password |
-> |------|-------|----------|
-> | Admin | `admin@institute.com` | `admin123` |
-> | Counselor | `priya@institute.com` | `password123` |
-> | Reception | `reception@institute.com` | `password123` |
+> ```bash
+> npm run set-password --workspace server -- admin@institute.com "a-strong-password"
+> ```
+
+> **Security keys are per-computer.** On first start each install generates its own
+> sign-in key and saves it to `server/.env` — nothing is shared between installations,
+> and the key is never committed to git.
+
+> **`AUTH_DISABLED` is ignored on a networked install.** It exists only for a single-PC
+> kiosk setup, and is refused unless the server is bound to `HOST=127.0.0.1` — otherwise
+> it would hand admin rights to anyone who can open the address.
 
 > DB auto-initializes via `postinstall`. Re-run: `npm run db:init`. Wipe + reseed:
 > `npm run db:reset` (inside `server/`).
@@ -132,8 +152,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 - **Courses / Campaigns / Counselors / Sources / Tags** — admin-managed reference data with
   live performance metrics (ROI, conversion, revenue).
 - **Tasks & Follow-ups** — personal to-dos and scheduled touchpoints with overdue tracking.
-- **Analytics** — conversion %, revenue growth, ROI, response time, follow-up counts, lead
-  aging, monthly series, best course/campaign/counselor.
+- **Expenses & Profit** — salaries, running costs and collected revenue per month, with
+  live outstanding fees. Admin-only.
+- **Batches** — course batches with their own timings and student lists.
 - **Reports** — daily/weekly/monthly summary, campaign, counselor, lost-lead, pending-payment.
 - **Settings** — institute profile, custom lead sources, daily/manual **backup & restore**,
   password change.
@@ -168,6 +189,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full design.
 | `npm run db:seed`     | Re-run idempotent seed                    |
 | `npm run db:studio`   | Open Prisma Studio (DB GUI)               |
 | `npm run db:reset`*   | Wipe + reseed (*run inside `server/`)     |
+| `npm test --workspace server` | Run the server test suite         |
+| `npm run set-password --workspace server -- <email> <password>` | Reset someone's password |
 
 ---
 
