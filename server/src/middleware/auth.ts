@@ -3,6 +3,7 @@ import { verifyToken, type JwtPayload } from "../lib/jwt.js";
 import { Unauthorized } from "../lib/errors.js";
 import { env } from "../config/env.js";
 import { prisma } from "../config/prisma.js";
+import { asyncHandler } from "./asyncHandler.js";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -25,9 +26,7 @@ async function getDefaultUser(): Promise<JwtPayload | null> {
   return defaultUser;
 }
 
-/** Requires a valid Bearer token; attaches the decoded user to req.user.
- *  In AUTH_DISABLED (desktop) mode it auto-injects the admin user — no login needed. */
-export async function authenticate(req: Request, _res: Response, next: NextFunction) {
+async function authenticateUser(req: Request, _res: Response, next: NextFunction) {
   if (env.AUTH_DISABLED) {
     const user = await getDefaultUser();
     if (!user) return next(Unauthorized("No user configured. Run database seed."));
@@ -64,3 +63,13 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   req.user = { sub: account.id, role: account.role, name: account.name, email: account.email };
   next();
 }
+
+/** Requires a valid Bearer token; attaches the decoded user to req.user.
+ *  In AUTH_DISABLED (desktop) mode it auto-injects the admin user — no login needed.
+ *
+ *  Wrapped in asyncHandler like every route: this middleware reads the database on
+ *  every single request, and Express 4 does not catch a rejected promise from an
+ *  async middleware. Unwrapped, one transient SQLite error (a backup checkpointing
+ *  the WAL, antivirus touching the file) became an unhandled rejection and Node
+ *  killed the whole server — the CRM went dark mid-use instead of returning 500. */
+export const authenticate = asyncHandler(authenticateUser);

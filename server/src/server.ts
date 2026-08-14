@@ -108,6 +108,18 @@ async function bootstrap() {
   };
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+  // Last resort. Node's default for an unhandled rejection is to kill the process,
+  // which for this app means the whole institute's CRM disappears mid-use with no
+  // message on screen — every page just shows empty loading boxes. A single failed
+  // query is not worth that: log it loudly and keep serving. Real faults still
+  // surface as 500s through the normal error handler.
+  process.on("unhandledRejection", (reason) => {
+    logger.error("Unhandled promise rejection — server kept running:", reason);
+  });
+  process.on("uncaughtException", (err) => {
+    logger.error("Uncaught exception — server kept running:", err);
+  });
 }
 
 bootstrap().catch((err) => {

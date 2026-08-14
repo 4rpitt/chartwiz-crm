@@ -36,13 +36,34 @@ export default function TeamMember() {
   const { id } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery<Profile>({
+  const { data, isLoading, isError, error, refetch, isFetching } = useQuery<Profile>({
     queryKey: ["team-member", id],
     queryFn: async () => (await api.get(`/users/${id}/profile`)).data,
     enabled: !!id,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["team-member", id] });
   const [pwOpen, setPwOpen] = useState(false);
+
+  // Without this the page sits on loading skeletons forever when the request fails,
+  // so a stopped server or a dropped Wi-Fi link looks like "View profile does nothing".
+  if (isError) {
+    return (
+      <Card className="mx-auto mt-10 max-w-md">
+        <CardContent className="p-6 text-center">
+          <p className="font-medium">Could not load this profile</p>
+          <p className="mt-1 text-sm text-muted-foreground">{errMessage(error)}</p>
+          <div className="mt-4 flex justify-center gap-2">
+            <Button variant="outline" onClick={() => navigate(-1)}>
+              <ArrowLeft className="h-4 w-4" /> Back
+            </Button>
+            <Button onClick={() => refetch()} disabled={isFetching}>
+              {isFetching ? "Retrying…" : "Try again"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (isLoading || !data) {
     return (
