@@ -48,6 +48,20 @@ export async function resetAdminPassword(
   const problem = checkPassword(password);
   if (problem) throw new ResetError(problem, "WEAK_PASSWORD");
 
+  const admin = await findSoleAdmin(email);
+  await prisma.user.update({
+    where: { id: admin.id },
+    // A password chosen by a person is not a one-time code, so any live code dies here.
+    data: { passwordHash: await hashPassword(password), tempPasswordUntil: null },
+  });
+  return { name: admin.name, email: admin.email };
+}
+
+/**
+ * The one admin account to act on, or a ResetError explaining why that is not decidable.
+ * Shared by every recovery tool so they all refuse to guess in the same way.
+ */
+export async function findSoleAdmin(email?: string): Promise<{ id: string; name: string; email: string }> {
   const admins = await prisma.user.findMany({
     where: { role: "ADMIN", ...(email ? { email } : {}) },
     select: { id: true, name: true, email: true },
@@ -72,10 +86,5 @@ export async function resetAdminPassword(
     );
   }
 
-  const admin = admins[0];
-  await prisma.user.update({
-    where: { id: admin.id },
-    data: { passwordHash: await hashPassword(password) },
-  });
-  return { name: admin.name, email: admin.email };
+  return admins[0];
 }

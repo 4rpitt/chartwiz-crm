@@ -3,6 +3,7 @@ import { hashPassword, verifyPassword } from "../../lib/password.js";
 import { signToken } from "../../lib/jwt.js";
 import { BadRequest, Conflict, NotFound, Unauthorized } from "../../lib/errors.js";
 import { logAudit } from "../../utils/audit.js";
+import { checkTempPassword } from "../../lib/loginCode.js";
 import type { JwtPayload } from "../../lib/jwt.js";
 import type { z } from "zod";
 import type {
@@ -40,7 +41,7 @@ const MAX_ATTEMPTS = 5;
 const LOCK_MS = 15 * 60 * 1000; // 15 minutes
 const loginAttempts = new Map<string, { count: number; lockedUntil: number }>();
 
-export async function login(input: z.infer<typeof loginSchema>) {
+export async function login(input: z.infer<typeof loginSchema>, clientIp?: string) {
   const email = input.email.toLowerCase();
 
   const rec = loginAttempts.get(email);
@@ -62,6 +63,17 @@ export async function login(input: z.infer<typeof loginSchema>) {
     loginAttempts.set(email, cur);
     throw Unauthorized("Invalid credentials");
   }
+  // The password is right — but if it is a one-time code from "Reset Password.bat" it
+  // only counts here and now. Checked after the password so a wrong guess still looks
+  // like any other wrong guess, and still trips the lockout above.
+  const verdict = checkTempPassword(user.tempPasswordUntil, clientIp);
+  if (verdict === "EXPIRED") {
+    throw Unauthorized("That sign-in code has expired. Run Reset Password on the office computer again.");
+  }
+  if (verdict === "WRONG_MACHINE") {
+    throw Unauthorized("That sign-in code only works on the office computer running ChartWiz.");
+  }
+
   loginAttempts.delete(email); // successful login clears the counter
 
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
@@ -149,7 +161,10 @@ export async function changeLogin(actor: JwtPayload, input: z.infer<typeof chang
     where: { id: userId },
     data: {
       ...(newEmail ? { email: newEmail } : {}),
-      ...(input.newPassword ? { passwordHash: await hashPassword(input.newPassword) } : {}),
+      // Choosing a password ends any one-time code, so it cannot be reused later.
+      ...(input.newPassword
+        ? { passwordHash: await hashPassword(input.newPassword), tempPasswordUntil: null }
+        : {}),
     },
   });
 
@@ -179,7 +194,8 @@ export async function changePassword(
   if (!ok) throw BadRequest("Current password is incorrect");
   await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash: await hashPassword(input.newPassword) },
+    // Choosing a password ends any one-time code, so it cannot be reused later.
+    data: { passwordHash: await hashPassword(input.newPassword), tempPasswordUntil: null },
   });
   return { ok: true };
 }

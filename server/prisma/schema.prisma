@@ -22,6 +22,10 @@ model User {
   email        String    @unique
   phone        String?
   passwordHash String
+  // Set when the password is a one-time code from "Reset Password.bat". While this is
+  // in the future the code signs in, but only from the office PC itself; past it, the
+  // code is dead. Cleared the moment a real password is chosen. See lib/loginCode.ts.
+  tempPasswordUntil DateTime?
   role         String    @default("COUNSELOR") // ADMIN | COUNSELOR | RECEPTION
   avatarColor  String    @default("#6366f1")
   isActive     Boolean   @default(true)

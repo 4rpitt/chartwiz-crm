@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableDelayedExpansion
-title ChartWiz CRM - Reset Password
+title ChartWiz CRM - Forgot Password
 cd /d "%~dp0"
 
 REM Dev tools may be needed if the app was never rebuilt.
@@ -13,15 +13,17 @@ echo ============================================================
 echo    CHARTWIZ CRM  -  Forgot your password?
 echo ============================================================
 echo.
-echo  This sets a new password for the owner's account.
-echo  You will need the RECOVERY CODE that came with ChartWiz.
+echo  This gives you a SIGN-IN CODE. Use it like a password to
+echo  get in, then choose a new password inside ChartWiz.
+echo.
+echo  The code only works on THIS computer, and only for the
+echo  next 30 minutes.
 echo.
 echo  Your leads, students and payments are NOT touched.
 echo.
 
 if not exist "server\package.json" (
   echo  [X] This file is not in the ChartWiz folder.
-  echo.
   echo      Move it into C:\ChartWiz and double-click it again.
   echo.
   pause
@@ -37,97 +39,65 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo ------------------------------------------------------------
-echo.
-echo  Recovery code - looks like  ABCD-1234-EFGH-5678
-echo  Capital or small letters both work.
-echo.
-set "CODE="
-set /p CODE="  Recovery code: "
-if "!CODE!"=="" (
-  echo.
-  echo  [!] Nothing typed. Nothing was changed.
-  echo.
-  pause
-  exit /b 1
-)
-
-echo.
-echo  Now choose a NEW password you will remember.
-echo  At least 8 characters, must contain a letter and a number.
-echo  Please avoid the "!" character.
-echo.
-REM Shown on screen as you type, on purpose: only the owner is ever sat at this PC,
-REM and a hidden prompt makes people think the keyboard has stopped working.
-set "NEWPASS="
-set /p NEWPASS="  New password: "
-if "!NEWPASS!"=="" (
-  echo.
-  echo  [!] Nothing typed. Nothing was changed.
-  echo.
-  pause
-  exit /b 1
-)
-
-echo.
-echo  Checking the recovery code...
-echo.
-
 REM The built copy needs no dev tools, so it is the reliable path on a PC that only
 REM ever runs the app. It exists once the app has been updated at least once.
 set "RUNNER="
-if exist "server\dist\scripts\recoverAdmin.js" (
-  set "RUNNER=node server\dist\scripts\recoverAdmin.js"
+if exist "server\dist\scripts\issueLoginCode.js" (
+  set "RUNNER=node server\dist\scripts\issueLoginCode.js"
 ) else (
   if exist "node_modules\tsx" (
-    set "RUNNER=call npm run recover-admin --workspace server --silent --"
+    set "RUNNER=call npm run login-code --workspace server --silent --"
   ) else (
-    echo  [X] This copy of ChartWiz is not up to date enough to reset
-    echo      the password. Run "Update ChartWiz CRM" first, then
-    echo      double-click this file again.
+    echo  [X] This copy of ChartWiz is not up to date enough yet.
+    echo      Run "Update ChartWiz CRM" first, then double-click
+    echo      this file again.
     echo.
     pause
     exit /b 1
   )
 )
 
-!RUNNER! "!CODE!" "!NEWPASS!"
+echo  Creating your sign-in code...
+
+!RUNNER!
 set "RC=!errorlevel!"
 
-REM 3 = this install has more than one admin, so it cannot know which to change.
+REM 3 = this install has more than one admin, so it cannot know which to use.
 REM Only then is the owner asked a question he would not otherwise understand.
 if "!RC!"=="3" (
-  echo.
   echo ------------------------------------------------------------
   set "WHICH="
-  set /p WHICH="  Type the email of the account to reset: "
+  set /p WHICH="  Type the email you sign in with: "
   if "!WHICH!"=="" (
-    echo  [!] Nothing typed. Nothing was changed.
+    echo.
+    echo  [!] Nothing typed. No code was created.
     echo.
     pause
     exit /b 1
   )
   echo.
-  !RUNNER! "!CODE!" "!NEWPASS!" --email "!WHICH!"
+  !RUNNER! --email "!WHICH!"
   set "RC=!errorlevel!"
 )
 
 if not "!RC!"=="0" (
   echo.
-  echo  [X] The password was NOT changed. Read the message above.
+  echo  [X] No sign-in code was created. Read the message above.
   echo.
   pause
   exit /b 1
 )
 
-echo ============================================================
-echo    DONE - you can sign in now
-echo ============================================================
+echo ------------------------------------------------------------
 echo.
-echo    Password:  !NEWPASS!
-echo    The email to use is shown just above.
+echo   WHAT TO DO NOW
 echo.
-echo    Open ChartWiz from the Desktop icon and sign in.
+echo   1. Open ChartWiz using the Desktop icon.
+echo   2. Type the code above where the password goes.
+echo   3. Once you are in: Settings, then Change Password.
+echo   4. Put the code in "current password" and pick your new one.
+echo.
+echo   Keep this window open until you have signed in.
 echo.
 pause
 exit /b 0

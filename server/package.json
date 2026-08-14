@@ -17,6 +17,7 @@
     "set-login": "tsx src/scripts/setLogin.ts",
     "reset-admin": "tsx src/scripts/resetAdmin.ts",
     "recover-admin": "tsx src/scripts/recoverAdmin.ts",
+    "login-code": "tsx src/scripts/issueLoginCode.ts",
     "list-users": "tsx src/scripts/listUsers.ts",
     "test": "vitest run",
     "test:watch": "vitest"

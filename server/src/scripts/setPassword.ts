@@ -34,7 +34,8 @@ async function main() {
 
   await prisma.user.update({
     where: { email },
-    data: { passwordHash: await hashPassword(password) },
+    // A password set deliberately is not a one-time code, so any live code ends here.
+    data: { passwordHash: await hashPassword(password), tempPasswordUntil: null },
   });
 
   console.log(`Password updated for ${email} (${user.role}).`);

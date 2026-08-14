@@ -73,7 +73,10 @@ async function main() {
     where: { email: currentEmail },
     data: {
       ...(newEmail ? { email: newEmail } : {}),
-      ...(newPassword ? { passwordHash: await hashPassword(newPassword) } : {}),
+      // A password set deliberately is not a one-time code, so any live code ends here.
+      ...(newPassword
+        ? { passwordHash: await hashPassword(newPassword), tempPasswordUntil: null }
+        : {}),
     },
   });
 

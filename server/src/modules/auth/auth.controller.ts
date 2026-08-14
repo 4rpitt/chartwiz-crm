@@ -2,7 +2,9 @@ import type { Request, Response } from "express";
 import * as service from "./auth.service.js";
 
 export async function login(req: Request, res: Response) {
-  const result = await service.login(req.body);
+  // req.ip decides whether a one-time sign-in code is allowed — codes work only from
+  // the PC running ChartWiz, not from staff devices on the same Wi-Fi.
+  const result = await service.login(req.body, req.ip);
   res.json(result);
 }
 

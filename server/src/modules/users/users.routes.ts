@@ -185,7 +185,11 @@ usersRouter.patch(
   asyncHandler(async (req, res) => {
     const { password, ...rest } = req.body;
     const data: Record<string, unknown> = { ...rest };
-    if (password) data.passwordHash = await hashPassword(password);
+    if (password) {
+      data.passwordHash = await hashPassword(password);
+      // An admin setting a real password ends any one-time sign-in code on that account.
+      data.tempPasswordUntil = null;
+    }
     if (rest.email) data.email = String(rest.email).toLowerCase();
     res.json(await prisma.user.update({ where: { id: req.params.id }, data, select }));
   })
