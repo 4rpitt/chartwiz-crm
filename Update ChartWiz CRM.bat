@@ -58,6 +58,23 @@ echo [5/5] Rebuilding the app...
 call npm run build
 if errorlevel 1 goto failed
 
+REM Re-apply the update schedule, but only where auto-update is already switched
+REM on - checking first is what keeps "Disable Daily Auto-Update" from being
+REM quietly undone by the next update.
+REM
+REM This is what lets the check times be changed from here: without it, a new
+REM schedule would sit in the repo doing nothing until somebody walked over to
+REM that PC and double-clicked Enable.
+schtasks /Query /TN "ChartWiz Daily Update" >nul 2>nul
+if not errorlevel 1 (
+  call "_apply-schedule.bat"
+  if errorlevel 1 (
+    echo [!] Could not refresh the update schedule - keeping the existing one. >> update-log.txt
+  ) else (
+    echo Update schedule refreshed. >> update-log.txt
+  )
+)
+
 echo.
 echo ============================================================
 echo    Update complete!  Starting ChartWiz CRM...

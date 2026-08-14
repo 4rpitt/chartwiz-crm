@@ -1,26 +1,32 @@
 @echo off
-title ChartWiz CRM - Enable Daily Auto-Update
+title ChartWiz CRM - Enable Auto-Update
 cd /d "%~dp0"
 
 echo ============================================================
-echo   Scheduling ChartWiz to check for updates every day at 2:00 PM.
-echo   If a newer version is available online, it installs by itself.
+echo   Scheduling ChartWiz to check for updates every 2 hours,
+echo   from 8:00 AM to 10:00 PM, every day.
+echo.
+echo   A check costs nothing when there is no update - it only
+echo   installs when a newer version is actually available.
 echo   Your data is backed up automatically before every update.
 echo ============================================================
 echo.
 
-schtasks /Create /TN "ChartWiz Daily Update" /TR "wscript.exe \"%~dp0_auto-update-runner.vbs\"" /SC DAILY /ST 14:00 /F
+REM The schedule itself lives in _apply-schedule.bat, which the updater also
+REM re-runs, so re-timing the checks only ever needs changing in one place.
+call "_apply-schedule.bat"
 
 if errorlevel 1 (
-  echo.
   echo [!] Could not create the schedule.
   echo     Right-click this file, choose "Run as administrator", and try again.
 ) else (
-  echo.
-  echo Done! ChartWiz will auto-update daily at 2:00 PM whenever an update exists.
+  echo Done! ChartWiz checks for updates every 2 hours, 8:00 AM to 10:00 PM.
   echo.
   echo   - To turn it off:  run "Disable Daily Auto-Update.bat"
-  echo   - To change the time: re-run this and change 14:00 (24-hour clock).
+  echo   - To see what it did: open daily-update-log.txt
+  echo.
+  echo   Note: an update installs as soon as it is found, so ChartWiz may
+  echo   restart for a minute or two during the day. Nobody is signed out.
 )
 echo.
 pause
