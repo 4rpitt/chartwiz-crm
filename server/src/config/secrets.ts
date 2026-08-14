@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import crypto from "node:crypto";
 
 /**
@@ -48,12 +49,53 @@ function persistEnvValue(envPath: string, key: string, value: string): boolean {
  * Rotating invalidates existing tokens, so everyone signs in once more. That happens
  * a single time, on the first boot after this update.
  */
+/**
+ * Where the key goes when `.env` cannot be written.
+ *
+ * Next to the database, because that file is written constantly while the app runs —
+ * so if anywhere under the install is writable, this is. Gitignored alongside the .db.
+ */
+function fallbackPath(envPath: string): string {
+  return path.join(path.dirname(envPath), "prisma", ".jwt-secret");
+}
+
+function readFallback(file: string): string | undefined {
+  try {
+    const secret = fs.readFileSync(file, "utf8").trim();
+    return isWeakSecret(secret) ? undefined : secret;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeFallback(file: string, secret: string): boolean {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, secret, { encoding: "utf8", mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function ensureJwtSecret(envPath: string): { secret: string; rotated: boolean; persisted: boolean } {
   const current = process.env.JWT_SECRET;
   if (!isWeakSecret(current)) return { secret: current as string, rotated: false, persisted: true };
 
+  // Before minting a new key, look for one an earlier boot generated but could not get
+  // into .env. Without this the key changes every single restart and everyone is signed
+  // out each time — and with auto-start plus the 2pm auto-update, that is daily. It
+  // reads as "the app keeps logging me out", which is indistinguishable from a bug.
+  const file = fallbackPath(envPath);
+  const saved = readFallback(file);
+  if (saved) {
+    process.env.JWT_SECRET = saved;
+    return { secret: saved, rotated: false, persisted: true };
+  }
+
   const secret = crypto.randomBytes(48).toString("base64url");
-  const persisted = persistEnvValue(envPath, "JWT_SECRET", secret);
+  // .env stays the preferred home so the key is visible where the rest of the config is.
+  const persisted = persistEnvValue(envPath, "JWT_SECRET", secret) || writeFallback(file, secret);
   process.env.JWT_SECRET = secret;
   return { secret, rotated: true, persisted };
 }

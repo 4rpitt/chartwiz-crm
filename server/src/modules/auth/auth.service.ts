@@ -4,6 +4,7 @@ import { signToken } from "../../lib/jwt.js";
 import { BadRequest, Conflict, NotFound, Unauthorized } from "../../lib/errors.js";
 import { logAudit } from "../../utils/audit.js";
 import { checkTempPassword } from "../../lib/loginCode.js";
+import { lockedFor, recordFailure, clearFailures } from "../../lib/loginAttempts.js";
 import type { JwtPayload } from "../../lib/jwt.js";
 import type { z } from "zod";
 import type {
@@ -35,32 +36,19 @@ function publicUser(u: {
   };
 }
 
-// In-memory brute-force guard: locks an email after too many wrong passwords.
-// Resets on server restart, which is fine for a single-PC local deployment.
-const MAX_ATTEMPTS = 5;
-const LOCK_MS = 15 * 60 * 1000; // 15 minutes
-const loginAttempts = new Map<string, { count: number; lockedUntil: number }>();
-
 export async function login(input: z.infer<typeof loginSchema>, clientIp?: string) {
   const email = input.email.toLowerCase();
 
-  const rec = loginAttempts.get(email);
-  if (rec && rec.lockedUntil > Date.now()) {
-    const mins = Math.ceil((rec.lockedUntil - Date.now()) / 60000);
+  // The lock applies to this caller, not to the account — see lib/loginAttempts.ts.
+  const mins = lockedFor(email, clientIp);
+  if (mins > 0) {
     throw Unauthorized(`Too many failed attempts. Please try again in ${mins} minute${mins === 1 ? "" : "s"}.`);
   }
 
   const user = await prisma.user.findUnique({ where: { email } });
   const ok = user && user.isActive ? await verifyPassword(input.password, user.passwordHash) : false;
   if (!ok || !user) {
-    // Record the failed attempt and lock the account after too many in a row.
-    const cur = loginAttempts.get(email) ?? { count: 0, lockedUntil: 0 };
-    cur.count += 1;
-    if (cur.count >= MAX_ATTEMPTS) {
-      cur.lockedUntil = Date.now() + LOCK_MS;
-      cur.count = 0;
-    }
-    loginAttempts.set(email, cur);
+    recordFailure(email, clientIp);
     throw Unauthorized("Invalid credentials");
   }
   // The password is right — but if it is a one-time code from "Reset Password.bat" it
@@ -74,7 +62,7 @@ export async function login(input: z.infer<typeof loginSchema>, clientIp?: strin
     throw Unauthorized("That sign-in code only works on the office computer running ChartWiz.");
   }
 
-  loginAttempts.delete(email); // successful login clears the counter
+  clearFailures(email, clientIp); // a correct password wipes this caller's slate
 
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
 

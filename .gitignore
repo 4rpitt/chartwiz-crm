@@ -4,6 +4,9 @@ build/
 .env
 *.local
 
+# Signing key, when .env could not be written (see config/secrets.ts)
+server/prisma/.jwt-secret
+
 # SQLite database files
 server/prisma/*.db
 server/prisma/*.db-journal

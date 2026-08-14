@@ -56,9 +56,14 @@ const attendanceSchema = z.object({
   status: z.enum(["PRESENT", "ABSENT"]),
 });
 
-/** List counselors/staff with live performance counters. */
+/**
+ * List counselors/staff with live performance counters. Admin only: this is one
+ * colleague's numbers shown to another, and the Team page it feeds is already behind
+ * AdminRoute in the client. Staff needing names for a dropdown use /options below.
+ */
 usersRouter.get(
   "/",
+  requireRole("ADMIN"),
   asyncHandler(async (req, res) => {
     // Hide deactivated (deleted) staff unless explicitly requested.
     const where = req.query.includeInactive === "true" ? {} : { isActive: true };
@@ -93,9 +98,17 @@ usersRouter.get(
   })
 );
 
-/** Full profile of one team member: details, performance, salary, attendance. */
+/**
+ * Full profile of one team member: details, performance, salary, attendance.
+ *
+ * Admin only. This returns salary history, and without the gate any signed-in
+ * counselor or receptionist could read every colleague's pay — the sibling salary
+ * routes below were all gated and this one was missed. The page it feeds is already
+ * behind AdminRoute in the client, so nothing legitimate loses access.
+ */
 usersRouter.get(
   "/:id/profile",
+  requireRole("ADMIN"),
   validate({ params: zId }),
   asyncHandler(async (req, res) => {
     const id = req.params.id;

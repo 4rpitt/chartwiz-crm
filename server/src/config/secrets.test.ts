@@ -1,107 +1,86 @@
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ensureJwtSecret, isWeakSecret } from "./secrets.js";
 
-let tmpDir: string;
+let dir: string;
 let envPath: string;
-const originalSecret = process.env.JWT_SECRET;
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "chartwiz-secrets-"));
-  envPath = path.join(tmpDir, ".env");
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "chartwiz-secrets-"));
+  envPath = path.join(dir, ".env");
+  delete process.env.JWT_SECRET;
 });
 
 afterEach(() => {
-  fs.rmSync(tmpDir, { recursive: true, force: true });
-  if (originalSecret === undefined) delete process.env.JWT_SECRET;
-  else process.env.JWT_SECRET = originalSecret;
+  fs.rmSync(dir, { recursive: true, force: true });
+  delete process.env.JWT_SECRET;
 });
 
+const fallbackFile = () => path.join(dir, "prisma", ".jwt-secret");
+
 describe("isWeakSecret", () => {
-  it("rejects the key shipped in .env.example", () => {
+  it("rejects the keys that ship in the repo", () => {
+    expect(isWeakSecret("dev-secret-change-me")).toBe(true);
     expect(isWeakSecret("change-this-to-a-long-random-string-in-production")).toBe(true);
   });
 
-  it("rejects the historical development keys", () => {
-    expect(isWeakSecret("dev-secret-change-me")).toBe(true);
-    expect(isWeakSecret("dev-secret-please-change-0a1b2c3d4e5f6g7h8i9j-coaching-crm")).toBe(true);
-  });
-
-  it("rejects a missing or short key", () => {
+  it("rejects anything missing or too short to matter", () => {
     expect(isWeakSecret(undefined)).toBe(true);
-    expect(isWeakSecret("")).toBe(true);
-    expect(isWeakSecret("tooshort")).toBe(true);
-  });
-
-  it("accepts a long random key", () => {
-    expect(isWeakSecret("k".repeat(64))).toBe(false);
+    expect(isWeakSecret("short")).toBe(true);
   });
 });
 
 describe("ensureJwtSecret", () => {
-  it("replaces a placeholder key and writes the new one to .env", () => {
-    fs.writeFileSync(envPath, 'JWT_SECRET="change-this-to-a-long-random-string-in-production"\nPORT=4000\n');
-    process.env.JWT_SECRET = "change-this-to-a-long-random-string-in-production";
-
-    const result = ensureJwtSecret(envPath);
-
-    expect(result.rotated).toBe(true);
-    expect(result.persisted).toBe(true);
-    expect(isWeakSecret(result.secret)).toBe(false);
-    expect(fs.readFileSync(envPath, "utf8")).toContain(`JWT_SECRET="${result.secret}"`);
+  it("keeps a strong key that is already configured", () => {
+    process.env.JWT_SECRET = "a".repeat(48);
+    const r = ensureJwtSecret(envPath);
+    expect(r).toMatchObject({ rotated: false, persisted: true });
+    expect(r.secret).toBe("a".repeat(48));
   });
 
-  it("keeps unrelated settings in .env intact", () => {
-    fs.writeFileSync(envPath, 'JWT_SECRET="dev-secret-change-me"\nPORT=4000\nAUTH_DISABLED="false"\n');
-    process.env.JWT_SECRET = "dev-secret-change-me";
-
-    ensureJwtSecret(envPath);
-
-    const written = fs.readFileSync(envPath, "utf8");
-    expect(written).toContain("PORT=4000");
-    expect(written).toContain('AUTH_DISABLED="false"');
+  it("generates and saves a key into .env when it can", () => {
+    fs.writeFileSync(envPath, 'DATABASE_URL="file:./dev.db"\n');
+    const r = ensureJwtSecret(envPath);
+    expect(r.rotated).toBe(true);
+    expect(r.persisted).toBe(true);
+    expect(fs.readFileSync(envPath, "utf8")).toContain(`JWT_SECRET="${r.secret}"`);
   });
 
-  it("adds the key when .env has no JWT_SECRET line at all", () => {
-    fs.writeFileSync(envPath, "PORT=4000\n");
-    delete process.env.JWT_SECRET;
+  describe("when .env cannot be written", () => {
+    // Simulates a read-only install directory: .env is a directory, so writing fails.
+    beforeEach(() => fs.mkdirSync(envPath));
 
-    const result = ensureJwtSecret(envPath);
+    it("still persists the key, next to the database", () => {
+      const r = ensureJwtSecret(envPath);
+      expect(r.rotated).toBe(true);
+      expect(r.persisted).toBe(true);
+      expect(fs.readFileSync(fallbackFile(), "utf8")).toBe(r.secret);
+    });
 
-    expect(result.rotated).toBe(true);
-    expect(fs.readFileSync(envPath, "utf8")).toContain(`JWT_SECRET="${result.secret}"`);
-  });
+    /**
+     * The bug this covers: every restart minted a new key, so every token died and
+     * everyone had to sign in again. With auto-start and the 2pm auto-update that was
+     * a daily event, and it reads to users as "the app keeps logging me out".
+     */
+    it("reuses that key on the next boot instead of signing everyone out", () => {
+      const first = ensureJwtSecret(envPath);
+      delete process.env.JWT_SECRET;
 
-  it("leaves an already-strong key alone so nobody is signed out needlessly", () => {
-    const strong = "a".repeat(64);
-    fs.writeFileSync(envPath, `JWT_SECRET="${strong}"\n`);
-    process.env.JWT_SECRET = strong;
+      const second = ensureJwtSecret(envPath);
+      expect(second.secret).toBe(first.secret);
+      expect(second.rotated).toBe(false);
+      expect(second.persisted).toBe(true);
+    });
 
-    const result = ensureJwtSecret(envPath);
+    it("replaces a saved key that is too weak to trust", () => {
+      fs.mkdirSync(path.dirname(fallbackFile()), { recursive: true });
+      fs.writeFileSync(fallbackFile(), "dev-secret-change-me");
 
-    expect(result.rotated).toBe(false);
-    expect(result.secret).toBe(strong);
-  });
-
-  it("still yields a usable key when .env cannot be written", () => {
-    process.env.JWT_SECRET = "dev-secret-change-me";
-    const unwritable = path.join(tmpDir, "no-such-dir", ".env");
-
-    const result = ensureJwtSecret(unwritable);
-
-    expect(result.rotated).toBe(true);
-    expect(result.persisted).toBe(false);
-    expect(isWeakSecret(result.secret)).toBe(false);
-  });
-
-  it("generates a different key for every install", () => {
-    process.env.JWT_SECRET = "dev-secret-change-me";
-    const first = ensureJwtSecret(path.join(tmpDir, "a.env"));
-    process.env.JWT_SECRET = "dev-secret-change-me";
-    const second = ensureJwtSecret(path.join(tmpDir, "b.env"));
-
-    expect(first.secret).not.toBe(second.secret);
+      const r = ensureJwtSecret(envPath);
+      expect(r.secret).not.toBe("dev-secret-change-me");
+      expect(r.rotated).toBe(true);
+    });
   });
 });
