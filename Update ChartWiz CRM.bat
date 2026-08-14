@@ -1,4 +1,5 @@
 @echo off
+setlocal EnableDelayedExpansion
 title ChartWiz CRM - Update
 cd /d "%~dp0"
 
@@ -13,22 +14,16 @@ echo    Your data is safe. A backup is taken first.
 echo ============================================================
 echo.
 
-REM --- Stop the running app so files can be rebuilt and the port is free ---
-REM Only the process holding ChartWiz's port is stopped. Killing every node.exe would
-REM also close unrelated Node programs that happen to be running on this PC.
-echo [1/5] Stopping ChartWiz if it is running...
-for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr ":4000 "') do taskkill /F /PID %%a >nul 2>nul
-timeout /t 2 >nul
+REM Note whether ChartWiz is up right now. The app is only ever stopped when the
+REM update genuinely needs it, so that a check during working hours does not
+REM interrupt somebody mid-enquiry for no reason.
+set "WASRUNNING="
+for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr ":4000 "') do set "WASRUNNING=%%a"
 
-REM --- Safety backup of the database before anything changes ---
-if exist "server\prisma\dev.db" (
-  echo       Backing up your data...
-  if not exist "server\backups" mkdir "server\backups"
-  powershell -NoProfile -Command "Copy-Item 'server\prisma\dev.db' ('server\backups\pre-update-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.db')" 2>nul
-)
+echo [1/4] Checking for a newer version...
+for /f %%i in ('git rev-parse HEAD 2^>nul') do set "BEFORE=%%i"
 
-echo [2/5] Downloading the latest version...
-git pull
+git pull >nul 2>&1
 if errorlevel 1 (
   REM npm rewrites package-lock.json during an install, which makes git refuse to
   REM pull ("local changes would be overwritten") and aborts the whole update.
@@ -36,7 +31,7 @@ if errorlevel 1 (
   REM database and backups are gitignored, so they are never touched here.
   echo       Tidying local file changes and retrying...
   git checkout -- . >nul 2>nul
-  git pull
+  git pull >nul 2>&1
 )
 if errorlevel 1 (
   echo.
@@ -47,16 +42,98 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo [3/5] Updating components...
-call npm install --include=dev
-if errorlevel 1 goto failed
+for /f %%i in ('git rev-parse HEAD 2^>nul') do set "AFTER=%%i"
 
-echo [4/5] Applying any database updates (your data is kept)...
-call npm run db:push --workspace server
+REM Nothing new: leave the app completely alone. No rebuild, no restart, and
+REM nobody interrupted. This is the usual outcome of a scheduled check.
+if "!BEFORE!"=="!AFTER!" (
+  echo.
+  echo ============================================================
+  echo    Already up to date. ChartWiz was not restarted.
+  echo ============================================================
+  echo [%date% %time%] No change - nothing rebuilt, nothing restarted. >> update-log.txt
+  if not "%~1"=="silent" pause
+  exit /b 0
+)
 
-echo [5/5] Rebuilding the app...
-call npm run build
-if errorlevel 1 goto failed
+REM ---- Work out how much of the app this update actually touches -----------
+REM A wording fix in a .bat file should not cost the institute a restart, and a
+REM screen-only change does not need the server to go down: the browser picks up
+REM the new files on its next load.
+set "CHANGED=%TEMP%\chartwiz-changed.txt"
+git diff --name-only !BEFORE! !AFTER! > "!CHANGED!" 2>nul
+
+set "NEEDS_INSTALL="
+set "NEEDS_DB="
+set "NEEDS_BUILD="
+set "NEEDS_RESTART="
+
+findstr /i /r /c:"package.json" /c:"package-lock.json" "!CHANGED!" >nul 2>nul
+if not errorlevel 1 set "NEEDS_INSTALL=1"
+
+findstr /i /r /c:"^server/prisma/" "!CHANGED!" >nul 2>nul
+if not errorlevel 1 set "NEEDS_DB=1"
+
+REM The server runs from server\dist, so new server code only takes effect on a restart.
+findstr /i /r /c:"^server/" "!CHANGED!" >nul 2>nul
+if not errorlevel 1 (
+  set "NEEDS_BUILD=1"
+  set "NEEDS_RESTART=1"
+)
+
+findstr /i /r /c:"^client/" "!CHANGED!" >nul 2>nul
+if not errorlevel 1 set "NEEDS_BUILD=1"
+
+REM npm unpacks files that the running app holds open on Windows, and its
+REM postinstall touches the database, so an install always needs the app stopped.
+if defined NEEDS_INSTALL set "NEEDS_RESTART=1"
+
+echo       Update found. Working out what it needs...
+if defined NEEDS_RESTART (
+  echo       This one updates ChartWiz itself - a short restart is needed.
+) else (
+  echo       No server changes - ChartWiz will keep running.
+)
+
+REM --- Safety backup, now that we know something is actually changing ---
+if exist "server\prisma\dev.db" (
+  echo [2/4] Backing up your data...
+  if not exist "server\backups" mkdir "server\backups"
+  powershell -NoProfile -Command "Copy-Item 'server\prisma\dev.db' ('server\backups\pre-update-' + (Get-Date -Format yyyyMMdd-HHmmss) + '.db')" 2>nul
+) else (
+  echo [2/4] No database yet - nothing to back up.
+)
+
+if defined NEEDS_RESTART (
+  if defined WASRUNNING (
+    echo       Stopping ChartWiz...
+    REM Only the process holding ChartWiz's port. Killing every node.exe would also
+    REM close unrelated Node programs that happen to be running on this PC.
+    for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr ":4000 "') do taskkill /F /PID %%a >nul 2>nul
+    timeout /t 2 >nul
+  )
+)
+
+echo [3/4] Installing what changed...
+if defined NEEDS_INSTALL (
+  call npm install --include=dev
+  if errorlevel 1 goto failed
+) else (
+  echo       Components unchanged - skipped.
+)
+
+if defined NEEDS_DB (
+  echo       Applying database updates (your data is kept)...
+  call npm run db:push --workspace server
+)
+
+echo [4/4] Rebuilding...
+if defined NEEDS_BUILD (
+  call npm run build
+  if errorlevel 1 goto failed
+) else (
+  echo       Only text and tools changed - no rebuild needed.
+)
 
 REM Re-apply the update schedule, but only where auto-update is already switched
 REM on - checking first is what keeps "Disable Daily Auto-Update" from being
@@ -77,10 +154,23 @@ if not errorlevel 1 (
 
 echo.
 echo ============================================================
-echo    Update complete!  Starting ChartWiz CRM...
-echo ============================================================
-timeout /t 2 >nul
-start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
+if defined NEEDS_RESTART (
+  echo    Update complete!  Starting ChartWiz CRM...
+  echo ============================================================
+  echo [%date% %time%] Updated and restarted. >> update-log.txt
+  timeout /t 2 >nul
+  start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
+) else (
+  echo    Update complete!  ChartWiz kept running throughout.
+  echo ============================================================
+  echo [%date% %time%] Updated with no restart. >> update-log.txt
+  REM Nothing was stopped, so there is nothing to start. Anyone using ChartWiz
+  REM right now carries on, and picks up the new screens on their next refresh.
+  if not defined WASRUNNING (
+    if not "%~1"=="silent" start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
+  )
+)
+if not "%~1"=="silent" pause
 exit /b 0
 
 :failed
@@ -88,5 +178,10 @@ echo.
 echo [X] Update did not finish. Your data is safe (backup in server\backups).
 echo     See update-log.txt for details.
 echo.
+if defined WASRUNNING (
+  REM It was running before this attempt, so put it back rather than leaving the
+  REM institute with no CRM because an update failed halfway.
+  start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
+)
 if not "%~1"=="silent" pause
 exit /b 1
