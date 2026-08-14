@@ -23,7 +23,7 @@ for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr 
 echo [1/4] Checking for a newer version...
 for /f %%i in ('git rev-parse HEAD 2^>nul') do set "BEFORE=%%i"
 
-git pull >nul 2>&1
+git pull >> update-log.txt 2>&1
 if errorlevel 1 (
   REM npm rewrites package-lock.json during an install, which makes git refuse to
   REM pull ("local changes would be overwritten") and aborts the whole update.
@@ -31,7 +31,7 @@ if errorlevel 1 (
   REM database and backups are gitignored, so they are never touched here.
   echo       Tidying local file changes and retrying...
   git checkout -- . >nul 2>nul
-  git pull >nul 2>&1
+  git pull >> update-log.txt 2>&1
 )
 if errorlevel 1 (
   echo.
@@ -104,6 +104,10 @@ if exist "server\prisma\dev.db" (
   echo [2/4] No database yet - nothing to back up.
 )
 
+REM STOPPED, not NEEDS_RESTART, is what decides whether anything gets started again
+REM later. They differ when the app was already down, and using the wrong one there
+REM launches a second copy on top of a running first.
+set "STOPPED="
 if defined NEEDS_RESTART (
   if defined WASRUNNING (
     echo       Stopping ChartWiz...
@@ -111,6 +115,7 @@ if defined NEEDS_RESTART (
     REM close unrelated Node programs that happen to be running on this PC.
     for /f "tokens=5" %%a in ('netstat -ano ^| findstr /r /c:"LISTENING" ^| findstr ":4000 "') do taskkill /F /PID %%a >nul 2>nul
     timeout /t 2 >nul
+    set "STOPPED=1"
   )
 )
 
@@ -154,19 +159,25 @@ if not errorlevel 1 (
 
 echo.
 echo ============================================================
-if defined NEEDS_RESTART (
+if defined STOPPED (
   echo    Update complete!  Starting ChartWiz CRM...
   echo ============================================================
   echo [%date% %time%] Updated and restarted. >> update-log.txt
   timeout /t 2 >nul
   start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
 ) else (
-  echo    Update complete!  ChartWiz kept running throughout.
-  echo ============================================================
-  echo [%date% %time%] Updated with no restart. >> update-log.txt
-  REM Nothing was stopped, so there is nothing to start. Anyone using ChartWiz
-  REM right now carries on, and picks up the new screens on their next refresh.
-  if not defined WASRUNNING (
+  if defined WASRUNNING (
+    echo    Update complete!  ChartWiz kept running throughout.
+    echo ============================================================
+    echo [%date% %time%] Updated with no restart. >> update-log.txt
+    REM Nothing was stopped, so there is nothing to start. Anyone using ChartWiz
+    REM right now carries on, and picks up the new screens on their next refresh.
+  ) else (
+    echo    Update complete!
+    echo ============================================================
+    echo [%date% %time%] Updated; app was not running. >> update-log.txt
+    REM Somebody double-clicking Update expects to end up with the app open.
+    REM A scheduled run at 8am does not, so it leaves the PC as it found it.
     if not "%~1"=="silent" start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
   )
 )
@@ -178,9 +189,11 @@ echo.
 echo [X] Update did not finish. Your data is safe (backup in server\backups).
 echo     See update-log.txt for details.
 echo.
-if defined WASRUNNING (
-  REM It was running before this attempt, so put it back rather than leaving the
-  REM institute with no CRM because an update failed halfway.
+if defined STOPPED (
+  REM This update stopped it, so put it back rather than leaving the institute with
+  REM no CRM because an update failed halfway. Keyed on STOPPED and not WASRUNNING:
+  REM if the failure came from a screens-only build, the app is still up and
+  REM starting another would just collide on the port.
   start "" wscript.exe "%~dp0ChartWiz CRM.vbs"
 )
 if not "%~1"=="silent" pause

@@ -3,9 +3,9 @@
  *
  *   npm run reset-admin --workspace server -- <new-password> [--email <email>]
  *
- * For whoever maintains the install. The owner's own tool is recover-admin, which asks
- * for a recovery code first; this one is deliberately unguarded because running it
- * already requires a command line on the machine.
+ * For whoever maintains the install. The owner's own route is "Reset Password.bat",
+ * which issues a short-lived sign-in code; this one is deliberately unguarded because
+ * running it already requires a command line on the machine.
  *
  * "Change Admin Login.bat" asks which account to change, which is one question too many
  * when you are reading instructions to someone over the phone.

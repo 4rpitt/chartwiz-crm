@@ -1,6 +1,6 @@
 /**
  * Shared by the two admin-recovery scripts: reset-admin (for whoever maintains the
- * install) and recover-admin (the recovery-code tool the owner runs himself).
+ * install) and login-code (the sign-in code "Reset Password.bat" hands the owner).
  *
  * Kept out of the scripts so the rule about refusing to guess between admins lives in
  * one place — a recovery tool that picks the wrong account locks out someone who was
