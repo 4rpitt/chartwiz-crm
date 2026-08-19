@@ -8,6 +8,7 @@
  */
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "./password.js";
+import { writeCredentials } from "./ensureSchema.js";
 
 /**
  * Thrown with a message meant to be printed straight to the person running the tool.
@@ -49,11 +50,9 @@ export async function resetAdminPassword(
   if (problem) throw new ResetError(problem, "WEAK_PASSWORD");
 
   const admin = await findSoleAdmin(email);
-  await prisma.user.update({
-    where: { id: admin.id },
-    // A password chosen by a person is not a one-time code, so any live code dies here.
-    data: { passwordHash: await hashPassword(password), tempPasswordUntil: null },
-  });
+  // A password chosen by a person is not a one-time code, so any live code dies here.
+  // Written raw so this still works where the build is behind — see writeCredentials.
+  await writeCredentials(admin.id, await hashPassword(password), null);
   return { name: admin.name, email: admin.email };
 }
 

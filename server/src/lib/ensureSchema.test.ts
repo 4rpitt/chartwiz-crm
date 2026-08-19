@@ -66,12 +66,26 @@ afterAll(() => {
 });
 
 describe("ensureAuthColumns", () => {
-  it("adds tempPasswordUntil when the database predates sign-in codes", async () => {
+  it("adds the sign-in code columns when the database predates them", async () => {
     createOldUserTable();
     expect(await columnsOf("User")).not.toContain("tempPasswordUntil");
 
-    expect(await ensureAuthColumns()).toEqual(["User.tempPasswordUntil"]);
-    expect(await columnsOf("User")).toContain("tempPasswordUntil");
+    expect(await ensureAuthColumns()).toEqual([
+      "User.tempPasswordUntil",
+      "User.tempPasswordHash",
+    ]);
+    const cols = await columnsOf("User");
+    expect(cols).toContain("tempPasswordUntil");
+    expect(cols).toContain("tempPasswordHash");
+  });
+
+  it("adds only what is actually missing", async () => {
+    createOldUserTable();
+    const h = db();
+    h.exec(`ALTER TABLE "User" ADD COLUMN "tempPasswordUntil" DATETIME`);
+    h.close();
+
+    expect(await ensureAuthColumns()).toEqual(["User.tempPasswordHash"]);
   });
 
   it("keeps every existing row and its data", async () => {
@@ -87,6 +101,7 @@ describe("ensureAuthColumns", () => {
     expect(rows[0].passwordHash).toBe("hash");
     // Nullable: an account that never used a sign-in code simply has no deadline.
     expect(rows[0].tempPasswordUntil).toBe(null);
+    expect(rows[0].tempPasswordHash).toBe(null);
   });
 
   it("does nothing on a database that is already correct", async () => {

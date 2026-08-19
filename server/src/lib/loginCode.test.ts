@@ -6,8 +6,13 @@ const future = new Date(NOW.getTime() + 10 * 60 * 1000);
 const past = new Date(NOW.getTime() - 1000);
 
 describe("generateLoginCode", () => {
-  it("is three groups of four, so it can be read off a screen", () => {
-    expect(generateLoginCode()).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  it("is two groups of four, so it can be read off a screen", () => {
+    expect(generateLoginCode()).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  });
+
+  // Short enough to retype from a console window, which is the job it has to do.
+  it("is 9 characters including the dash", () => {
+    expect(generateLoginCode()).toHaveLength(9);
   });
 
   it("never contains characters that get misread", () => {
@@ -40,28 +45,61 @@ describe("isLoopbackAddress", () => {
   });
 });
 
+/** An account whose password IS the live code — what Reset Password.bat leaves behind. */
+const onCode = (until: Date) => ({
+  passwordHash: "hash-of-the-code",
+  tempPasswordUntil: until,
+  tempPasswordHash: "hash-of-the-code",
+});
+
 describe("checkTempPassword", () => {
   it("leaves ordinary passwords alone", () => {
     // A normal account has no code, so where it signs in from is none of this rule's business.
-    expect(checkTempPassword(null, "192.168.1.7", NOW)).toBe("OK");
-    expect(checkTempPassword(undefined, undefined, NOW)).toBe("OK");
+    expect(checkTempPassword({ passwordHash: "h", tempPasswordUntil: null }, "192.168.1.7", NOW)).toBe("OK");
+    expect(checkTempPassword({ passwordHash: "h" }, undefined, NOW)).toBe("OK");
   });
 
   it("allows a live code from the office PC", () => {
-    expect(checkTempPassword(future, "::ffff:127.0.0.1", NOW)).toBe("OK");
+    expect(checkTempPassword(onCode(future), "::ffff:127.0.0.1", NOW)).toBe("OK");
   });
 
   it("refuses a live code from any other device", () => {
-    expect(checkTempPassword(future, "192.168.1.7", NOW)).toBe("WRONG_MACHINE");
+    expect(checkTempPassword(onCode(future), "192.168.1.7", NOW)).toBe("WRONG_MACHINE");
   });
 
   it("refuses an expired code even on the office PC", () => {
-    expect(checkTempPassword(past, "127.0.0.1", NOW)).toBe("EXPIRED");
+    expect(checkTempPassword(onCode(past), "127.0.0.1", NOW)).toBe("EXPIRED");
   });
 
   it("expires exactly at the deadline rather than lingering", () => {
     const deadline = new Date(NOW.getTime());
-    expect(checkTempPassword(deadline, "127.0.0.1", new Date(NOW.getTime() + 1))).toBe("EXPIRED");
+    expect(checkTempPassword(onCode(deadline), "127.0.0.1", new Date(NOW.getTime() + 1))).toBe("EXPIRED");
+  });
+
+  // The deadline belongs to the code. A password chosen afterwards is a real password,
+  // and a leftover deadline must never be allowed to refuse it — that would lock the
+  // owner out of his own account with his own correct password, from the office PC.
+  it("ignores a stale deadline once the password is no longer the code", () => {
+    const chosenAfterwards = {
+      passwordHash: "hash-of-his-real-password",
+      tempPasswordUntil: past,
+      tempPasswordHash: "hash-of-the-code",
+    };
+    expect(checkTempPassword(chosenAfterwards, "127.0.0.1", NOW)).toBe("OK");
+    // ...and from anywhere else too: it is an ordinary password now.
+    expect(checkTempPassword(chosenAfterwards, "192.168.1.7", NOW)).toBe("OK");
+  });
+
+  it("still restricts a live code that has not been replaced", () => {
+    // Same shape as above, but the stored password IS still the code.
+    expect(checkTempPassword(onCode(future), "192.168.1.7", NOW)).toBe("WRONG_MACHINE");
+  });
+
+  // Codes issued before tempPasswordHash existed have no hash to compare against.
+  // Falling back to the old behaviour is the conservative read: still restricted.
+  it("falls back to the deadline alone when no code hash was recorded", () => {
+    const legacy = { passwordHash: "hash-of-the-code", tempPasswordUntil: past };
+    expect(checkTempPassword(legacy, "127.0.0.1", NOW)).toBe("EXPIRED");
   });
 
   it("issues codes that are usable for a sensible window", () => {

@@ -8,7 +8,7 @@
  */
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "../lib/password.js";
-import { ensureAuthColumns } from "../lib/ensureSchema.js";
+import { ensureAuthColumns, writeCredentials } from "../lib/ensureSchema.js";
 
 const MIN_LENGTH = 8;
 
@@ -37,11 +37,9 @@ async function main() {
     process.exit(1);
   }
 
-  await prisma.user.update({
-    where: { email },
-    // A password set deliberately is not a one-time code, so any live code ends here.
-    data: { passwordHash: await hashPassword(password), tempPasswordUntil: null },
-  });
+  // A password set deliberately is not a one-time code, so any live code ends here.
+  // Written raw so this still works where the build is behind — see writeCredentials.
+  await writeCredentials(user.id, await hashPassword(password), null);
 
   console.log(`Password updated for ${email} (${user.role}).`);
   console.log("That person must sign in again on every device.");

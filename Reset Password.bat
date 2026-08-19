@@ -13,11 +13,11 @@ echo ============================================================
 echo    CHARTWIZ CRM  -  Forgot your password?
 echo ============================================================
 echo.
-echo  This gives you a SIGN-IN CODE. Use it like a password to
-echo  get in, then choose a new password inside ChartWiz.
+echo  This gives you a TEMPORARY PASSWORD. Sign in with it, then
+echo  choose a new password inside ChartWiz.
 echo.
-echo  The code only works on THIS computer, and only for the
-echo  next 30 minutes.
+echo  It is copied ready to paste, works only on THIS computer,
+echo  and lasts 30 minutes.
 echo.
 echo  Your leads, students and payments are NOT touched.
 echo.
@@ -57,7 +57,7 @@ if exist "server\dist\scripts\issueLoginCode.js" (
   )
 )
 
-echo  Creating your sign-in code...
+echo  Creating your temporary password...
 
 !RUNNER!
 set "RC=!errorlevel!"
@@ -82,7 +82,11 @@ if "!RC!"=="3" (
 
 if not "!RC!"=="0" (
   echo.
-  echo  [X] No sign-in code was created. Read the message above.
+  echo  [X] No temporary password was created. Read the message above.
+  echo.
+  echo      If it mentions a column, an argument, or Prisma, the app on
+  echo      this PC is part-updated: double-click "Fix ChartWiz.bat",
+  echo      let it finish, then run this again.
   echo.
   pause
   exit /b 1
@@ -93,9 +97,11 @@ echo.
 echo   WHAT TO DO NOW
 echo.
 echo   1. Open ChartWiz using the Desktop icon.
-echo   2. Type the code above where the password goes.
-echo   3. Once you are in: Settings, then Change Password.
-echo   4. Put the code in "current password" and pick your new one.
+echo   2. In the password box, press Ctrl+V to paste the temporary
+echo      password (or type it exactly as shown above).
+echo   3. Once you are in: Settings, then Sign-in, then Change Password.
+echo   4. Put the temporary password in "current password", and pick
+echo      the new password you want to keep.
 echo.
 echo   Keep this window open until you have signed in.
 echo.

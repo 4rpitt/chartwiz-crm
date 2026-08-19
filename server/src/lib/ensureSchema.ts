@@ -29,6 +29,12 @@ const REQUIRED: ReadonlyArray<Column> = [
     definition: "DATETIME",
     why: "one-time sign-in codes from Reset Password.bat",
   },
+  {
+    table: "User",
+    column: "tempPasswordHash",
+    definition: "TEXT",
+    why: "ties that deadline to the code, so it cannot strand a real password",
+  },
 ];
 
 /** Column names currently on `table`, or null when the table itself is missing. */
@@ -64,4 +70,42 @@ export async function ensureAuthColumns(): Promise<string[]> {
   }
 
   return added;
+}
+
+/**
+ * Sets a password, and the sign-in code deadline that goes with it, using raw SQL.
+ *
+ * The typed API cannot be used here. A recovery tool runs on installs where the build
+ * has not kept up, and `prisma generate` failing leaves a generated client built from
+ * the old schema — one that rejects `tempPasswordUntil` as an unknown field before any
+ * SQL is sent ("Unknown argument `tempPasswordUntil`"), even though the column is right
+ * there in the database. That turns the one tool a locked-out owner has into a stack
+ * trace, which is exactly what it did.
+ *
+ * Raw SQL never consults the generated model, so these tools keep working on a
+ * half-updated machine — the only kind of machine they are ever run on.
+ *
+ * Formats match the typed API exactly: Prisma stores SQLite DateTime as integer
+ * milliseconds, and a JS Date bound as a parameter produces that same integer, so a
+ * value written here reads back as the same instant once the build catches up.
+ * `updatedAt` is set by hand because @updatedAt is applied by the client, not the
+ * database, and the column is NOT NULL.
+ */
+export async function writeCredentials(
+  userId: string,
+  passwordHash: string,
+  tempPasswordUntil: Date | null
+): Promise<void> {
+  // Derived, never passed in: the deadline and the hash it applies to always describe
+  // the same write, and a caller that could set one without the other is a caller that
+  // could strand a deadline on somebody's real password.
+  const tempPasswordHash = tempPasswordUntil ? passwordHash : null;
+
+  await prisma.$executeRaw`
+    UPDATE "User"
+       SET "passwordHash"      = ${passwordHash},
+           "tempPasswordUntil" = ${tempPasswordUntil},
+           "tempPasswordHash"  = ${tempPasswordHash},
+           "updatedAt"         = ${new Date()}
+     WHERE "id" = ${userId}`;
 }

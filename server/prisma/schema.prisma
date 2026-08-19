@@ -26,6 +26,12 @@ model User {
   // in the future the code signs in, but only from the office PC itself; past it, the
   // code is dead. Cleared the moment a real password is chosen. See lib/loginCode.ts.
   tempPasswordUntil DateTime?
+  // The hash of that code. The deadline above belongs to the CODE, not to the account:
+  // if passwordHash no longer matches this, the code has already been replaced by a
+  // real password and the deadline is inert. Without it, any route that sets a password
+  // without clearing tempPasswordUntil - an older build, say - leaves a stale deadline
+  // on a real password and locks the owner out of his own account.
+  tempPasswordHash  String?
   role         String    @default("COUNSELOR") // ADMIN | COUNSELOR | RECEPTION
   avatarColor  String    @default("#6366f1")
   isActive     Boolean   @default(true)

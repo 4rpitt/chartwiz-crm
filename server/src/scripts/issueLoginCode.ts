@@ -13,6 +13,7 @@ import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateLoginCode, CODE_TTL_MINUTES } from "../lib/loginCode.js";
+import { copyToClipboard } from "../utils/clipboard.js";
 
 // Loaded here, with the database imported dynamically below, because PrismaClient reads
 // DATABASE_URL when it is constructed and a static import would build it first.
@@ -29,7 +30,7 @@ async function main() {
   const { findSoleAdmin, ResetError } = await import("../lib/adminReset.js");
   const { prisma } = await import("../config/prisma.js");
   const { hashPassword } = await import("../lib/password.js");
-  const { ensureAuthColumns } = await import("../lib/ensureSchema.js");
+  const { ensureAuthColumns, writeCredentials } = await import("../lib/ensureSchema.js");
 
   try {
     // The whole point of this tool is to work on a machine that is behind — including
@@ -42,21 +43,29 @@ async function main() {
     const code = generateLoginCode();
     const until = new Date(Date.now() + CODE_TTL_MINUTES * 60 * 1000);
 
-    await prisma.user.update({
-      where: { id: admin.id },
-      data: { passwordHash: await hashPassword(code), tempPasswordUntil: until },
-    });
+    // Raw, not prisma.user.update: on an install whose build is behind, the generated
+    // client does not know tempPasswordUntil yet and refuses the write outright. See
+    // writeCredentials.
+    await writeCredentials(admin.id, await hashPassword(code), until);
+
+    // Copied for him, because typing into a password box that shows nothing back is
+    // the step most likely to go wrong for someone who is already locked out.
+    const copied = await copyToClipboard(code);
 
     console.log("");
     console.log("  ============================================");
-    console.log(`    SIGN-IN CODE:   ${code}`);
+    console.log(`    TEMPORARY PASSWORD:   ${code}`);
     console.log("  ============================================");
     console.log("");
     console.log(`    Email:    ${admin.email}`);
     console.log(`    Expires:  in ${CODE_TTL_MINUTES} minutes`);
     console.log("");
-    console.log("    Type the code as your password on the login screen,");
-    console.log("    then go to Settings and choose a new password.");
+    if (copied) {
+      console.log("    Already copied for you - just press Ctrl+V in the");
+      console.log("    password box. (Or type it in, exactly as shown.)");
+    } else {
+      console.log("    Type it into the password box exactly as shown.");
+    }
     console.log("");
   } catch (err) {
     if (err instanceof ResetError) {

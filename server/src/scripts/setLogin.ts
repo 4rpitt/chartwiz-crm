@@ -8,7 +8,7 @@
  */
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "../lib/password.js";
-import { ensureAuthColumns } from "../lib/ensureSchema.js";
+import { ensureAuthColumns, writeCredentials } from "../lib/ensureSchema.js";
 
 const MIN_PASSWORD_LENGTH = 8;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -74,16 +74,16 @@ async function main() {
     }
   }
 
-  await prisma.user.update({
-    where: { email: currentEmail },
-    data: {
-      ...(newEmail ? { email: newEmail } : {}),
-      // A password set deliberately is not a one-time code, so any live code ends here.
-      ...(newPassword
-        ? { passwordHash: await hashPassword(newPassword), tempPasswordUntil: null }
-        : {}),
-    },
-  });
+  // The password goes through raw SQL so this still works where the build is behind
+  // (see writeCredentials); the email is an old, ordinary column that any generated
+  // client already knows, so it stays on the typed API.
+  if (newPassword) {
+    // A password set deliberately is not a one-time code, so any live code ends here.
+    await writeCredentials(user.id, await hashPassword(newPassword), null);
+  }
+  if (newEmail) {
+    await prisma.user.update({ where: { id: user.id }, data: { email: newEmail } });
+  }
 
   console.log(`Updated ${user.name} (${user.role}).`);
   if (newEmail) console.log(`  Signs in with: ${newEmail}`);

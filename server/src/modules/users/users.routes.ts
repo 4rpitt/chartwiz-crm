@@ -202,6 +202,7 @@ usersRouter.patch(
       data.passwordHash = await hashPassword(password);
       // An admin setting a real password ends any one-time sign-in code on that account.
       data.tempPasswordUntil = null;
+      data.tempPasswordHash = null;
     }
     if (rest.email) data.email = String(rest.email).toLowerCase();
     res.json(await prisma.user.update({ where: { id: req.params.id }, data, select }));

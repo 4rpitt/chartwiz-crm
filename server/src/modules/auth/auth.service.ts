@@ -54,7 +54,7 @@ export async function login(input: z.infer<typeof loginSchema>, clientIp?: strin
   // The password is right — but if it is a one-time code from "Reset Password.bat" it
   // only counts here and now. Checked after the password so a wrong guess still looks
   // like any other wrong guess, and still trips the lockout above.
-  const verdict = checkTempPassword(user.tempPasswordUntil, clientIp);
+  const verdict = checkTempPassword(user, clientIp);
   if (verdict === "EXPIRED") {
     throw Unauthorized("That sign-in code has expired. Run Reset Password on the office computer again.");
   }
@@ -151,7 +151,11 @@ export async function changeLogin(actor: JwtPayload, input: z.infer<typeof chang
       ...(newEmail ? { email: newEmail } : {}),
       // Choosing a password ends any one-time code, so it cannot be reused later.
       ...(input.newPassword
-        ? { passwordHash: await hashPassword(input.newPassword), tempPasswordUntil: null }
+        ? {
+            passwordHash: await hashPassword(input.newPassword),
+            tempPasswordUntil: null,
+            tempPasswordHash: null,
+          }
         : {}),
     },
   });
@@ -183,7 +187,11 @@ export async function changePassword(
   await prisma.user.update({
     where: { id: userId },
     // Choosing a password ends any one-time code, so it cannot be reused later.
-    data: { passwordHash: await hashPassword(input.newPassword), tempPasswordUntil: null },
+    data: {
+      passwordHash: await hashPassword(input.newPassword),
+      tempPasswordUntil: null,
+      tempPasswordHash: null,
+    },
   });
   return { ok: true };
 }
