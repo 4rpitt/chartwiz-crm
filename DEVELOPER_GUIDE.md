@@ -171,8 +171,16 @@ npm run build
 ```
 
 - **Windows deploy:** `setup.bat` (first time) and `Update ChartWiz CRM.bat`
-  (updates via git pull). Daily auto‑update: `Enable Daily Auto-Update.bat`.
+  (updates via git pull). Auto‑update: `Enable Daily Auto-Update.bat`, or the
+  **Automatic updates** switch in Settings → Database & Backup. Both register the
+  same scheduled task from `_apply-schedule.bat`, which is where the times live
+  (every 2 hours, 8am–8pm) and which the updater re‑applies after every update.
 - **In‑app update:** Settings → Update Now (runs the updater for you).
+- **Schema drift:** the updater's `db:push` step is checked now, and
+  `lib/ensureSchema.ts` adds any missing nullable auth column at startup and from
+  every recovery script. A database left behind by a failed update used to take
+  down the login screen and `Reset Password.bat` together, which locks out the
+  only person who could report it.
 
 ---
 

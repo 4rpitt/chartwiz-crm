@@ -8,6 +8,7 @@
  */
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "../lib/password.js";
+import { ensureAuthColumns } from "../lib/ensureSchema.js";
 
 const MIN_LENGTH = 8;
 
@@ -22,6 +23,10 @@ async function main() {
     console.error(`Password must be at least ${MIN_LENGTH} characters.`);
     process.exit(1);
   }
+
+  // Reading a User row at all fails if the database is missing an auth column, so the
+  // repair has to come before the lookup, not just before the write.
+  await ensureAuthColumns();
 
   const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {

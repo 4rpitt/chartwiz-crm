@@ -42,8 +42,13 @@ async function main() {
 
   const { resetAdminPassword, ResetError } = await import("../lib/adminReset.js");
   const { prisma } = await import("../config/prisma.js");
+  const { ensureAuthColumns } = await import("../lib/ensureSchema.js");
 
   try {
+    // Clearing a live sign-in code writes tempPasswordUntil, so this needs the column
+    // just as much as issuing one does.
+    await ensureAuthColumns();
+
     const admin = await resetAdminPassword(password, email);
     console.log("");
     console.log(`  Password reset for ${admin.name}.`);

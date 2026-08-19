@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Building2, Tags, Database, KeyRound, Plus, Trash2, Download, RotateCcw, Save, RefreshCw, CheckCircle2, Clock } from "lucide-react";
+import { Building2, Tags, Database, KeyRound, Plus, Trash2, Download, RotateCcw, Save, RefreshCw, CheckCircle2, Clock, CalendarClock } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -129,16 +129,43 @@ function SourcesSettings() {
   );
 }
 
+type AutoUpdate = { supported: boolean; enabled: boolean; summary: string };
+
 function UpdateSection() {
   const [supported, setSupported] = useState(true);
   const [lastUpdate, setLastUpdate] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "running" | "done" | "timeout">("idle");
   const [progress, setProgress] = useState(0);
+  const [auto, setAuto] = useState<AutoUpdate | null>(null);
+  const [savingAuto, setSavingAuto] = useState(false);
 
   useEffect(() => {
     api.get("/system/update-status").then(({ data }) => setSupported(!!data.supported)).catch(() => {});
     api.get("/system/version").then(({ data }) => setLastUpdate(data.lastUpdate ?? null)).catch(() => {});
+    api.get("/system/auto-update").then(({ data }) => setAuto(data)).catch(() => {});
   }, []);
+
+  // Turning this on registers the Windows scheduled task; turning it off deletes it.
+  // The switch reflects what Windows reports back afterwards rather than what was
+  // asked for, so a schedule that could not be created never looks like it worked.
+  const toggleAuto = async () => {
+    if (!auto) return;
+    const turningOn = !auto.enabled;
+    setSavingAuto(true);
+    try {
+      const { data } = await api.post("/system/auto-update", { enabled: turningOn });
+      setAuto((a) => (a ? { ...a, enabled: !!data.enabled } : a));
+      toast.success(
+        data.enabled
+          ? `Automatic updates are on — ${String(data.summary ?? auto.summary).toLowerCase()}.`
+          : "Automatic updates are off. You can still use Update Now."
+      );
+    } catch (e) {
+      toast.error(errMessage(e));
+    } finally {
+      setSavingAuto(false);
+    }
+  };
 
   const runUpdate = async () => {
     if (!confirm("Install the latest updates now? ChartWiz will close and reopen automatically in a few minutes. Your data is backed up first.")) return;
@@ -244,6 +271,36 @@ function UpdateSection() {
                 <RefreshCw className="h-4 w-4" /> Update Now
               </Button>
             )}
+          </div>
+        )}
+
+        {auto?.supported && (
+          <div className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2">
+              <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium">
+                  Automatic updates{" "}
+                  <Badge variant={auto.enabled ? "success" : "secondary"} className="ml-1 align-middle">
+                    {auto.enabled ? "On" : "Off"}
+                  </Badge>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {auto.enabled
+                    ? `ChartWiz checks for updates on its own — ${auto.summary.toLowerCase()}.`
+                    : `Let ChartWiz check for updates on its own — ${auto.summary.toLowerCase()}.`}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant={auto.enabled ? "outline" : "default"}
+              onClick={toggleAuto}
+              disabled={savingAuto}
+              className="shrink-0"
+            >
+              <CalendarClock className="h-4 w-4" />
+              {savingAuto ? "Saving…" : auto.enabled ? "Turn Off" : "Turn On"}
+            </Button>
           </div>
         )}
       </CardContent>

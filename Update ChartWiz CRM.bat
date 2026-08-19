@@ -129,7 +129,15 @@ if defined NEEDS_INSTALL (
 
 if defined NEEDS_DB (
   echo       Applying database updates (your data is kept)...
+  REM Checked, because it used to fail in silence. New code against an old table is
+  REM not a small fault: a missing auth column takes down the login screen and the
+  REM password-reset tool together, and the first anyone hears of it is somebody
+  REM locked out. Better to stop here, where the message is still on screen.
   call npm run db:push --workspace server
+  if errorlevel 1 (
+    echo [%date% %time%] Database update FAILED - schema is behind the code. >> update-log.txt
+    goto failed
+  )
 )
 
 echo [4/4] Rebuilding...

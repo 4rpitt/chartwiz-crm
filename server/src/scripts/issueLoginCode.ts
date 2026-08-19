@@ -29,8 +29,15 @@ async function main() {
   const { findSoleAdmin, ResetError } = await import("../lib/adminReset.js");
   const { prisma } = await import("../config/prisma.js");
   const { hashPassword } = await import("../lib/password.js");
+  const { ensureAuthColumns } = await import("../lib/ensureSchema.js");
 
   try {
+    // The whole point of this tool is to work on a machine that is behind — including
+    // a database that never got `tempPasswordUntil`. Without this the write below dies
+    // with a Prisma column error and the owner is told no code was created, which is
+    // exactly the dead end he is running this to escape.
+    await ensureAuthColumns();
+
     const admin = await findSoleAdmin(email);
     const code = generateLoginCode();
     const until = new Date(Date.now() + CODE_TTL_MINUTES * 60 * 1000);

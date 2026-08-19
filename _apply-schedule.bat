@@ -11,15 +11,15 @@ REM    START  = first check of the day (24-hour clock)
 REM    EVERY  = minutes between checks (120 = every 2 hours)
 REM    WINDOW = how long the checks keep repeating, as HH:MM
 REM
-REM  08:00 + every 120 min for 14:30 gives checks at 08, 10, 12, 14, 16, 18,
-REM  20 and 22. The window is half an hour longer than 8am-to-10pm needs so
-REM  the 10:00 PM check falls safely inside it rather than exactly on its edge.
+REM  08:00 + every 120 min for 12:30 gives checks at 08, 10, 12, 14, 16, 18
+REM  and 20. The window is half an hour longer than 8am-to-8pm needs so the
+REM  8:00 PM check falls safely inside it rather than exactly on its edge.
 REM ==========================================================================
 cd /d "%~dp0"
 
 set "START=08:00"
 set "EVERY=120"
-set "WINDOW=14:30"
+set "WINDOW=12:30"
 
 REM Task name kept from the older daily-only version, so this replaces that
 REM schedule instead of leaving two of them running side by side.

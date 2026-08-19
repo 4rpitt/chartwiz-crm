@@ -6,6 +6,7 @@ import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { prisma, enableWal } from "./config/prisma.js";
 import { logger } from "./lib/logger.js";
+import { ensureAuthColumns } from "./lib/ensureSchema.js";
 import { startBackupScheduler } from "./modules/backup/backup.service.js";
 import { startExcelExportScheduler, scheduleExcelRefresh } from "./modules/import-export/exportAll.service.js";
 import { openBrowser } from "./utils/openBrowser.js";
@@ -70,6 +71,15 @@ async function bootstrap() {
   } catch (err) {
     logger.error("Database not reachable. Run `npm run db:init`.", err);
     process.exit(1);
+  }
+
+  // An update can leave the database a column behind this build, and a missing auth
+  // column takes down the login screen for everybody. Repaired here rather than left
+  // for someone to notice, because the person who would notice is locked out.
+  try {
+    await ensureAuthColumns();
+  } catch (err) {
+    logger.error("Could not check the database for missing auth columns.", err);
   }
 
   const url = `http://localhost:${env.PORT}`;
